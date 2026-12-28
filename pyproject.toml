@@ -1,0 +1,26 @@
+[project]
+name = "epub-search"
+version = "0.2.0"
+description = "Buscador CLI personal de EPUB en español (EpubLibre + Z-Library)"
+requires-python = ">=3.11"
+dependencies = [
+    "typer>=0.12.0",
+    "httpx>=0.27.0",
+    "rich>=13.7.0",
+    "python-dotenv>=1.0.0",
+    "cryptography>=42.0.0",
+    "beautifulsoup4>=4.12.0",
+    "lxml>=5.0.0",
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.32.0",
+]
+
+[project.scripts]
+epub-search = "epub_search.cli:app"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/epub_search"]

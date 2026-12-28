@@ -1,0 +1,1947 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>epub-search — Buscador de libros</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Cpath d='M18 18c0-2.2 1.8-4 4-4h10v36H22c-2.2 0-4-1.8-4-4V18zm28 0c0-2.2-1.8-4-4-4H32v36h10c2.2 0 4-1.8 4-4V18z' fill='none' stroke='%23ffffff' stroke-width='3.5' stroke-linejoin='round'/%3E%3Cline x1='32' y1='14' x2='32' y2='50' stroke='%23ffffff' stroke-width='3.5'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f8fafc;
+    --surface: #ffffff;
+    --surface-2: #f1f5f9;
+    --border: #e2e8f0;
+    --border-strong: #cbd5e1;
+    --text: #0f172a;
+    --text-2: #334155;
+    --muted: #64748b;
+    --accent: #1d4ed8;
+    --accent-hover: #1e40af;
+    --accent-soft: #eff6ff;
+    --green: #059669;
+    --green-soft: #ecfdf5;
+    --amber: #d97706;
+    --amber-soft: #fffbeb;
+    --red: #dc2626;
+    --red-soft: #fef2f2;
+    --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+  body.dark {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface-2: #141414;
+    --border: #222222;
+    --border-strong: #333333;
+    --text: #f5f5f5;
+    --text-2: #d4d4d4;
+    --muted: #8c8c8c;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --accent-soft: rgba(59, 130, 246, 0.14);
+    --green: #10b981;
+    --green-soft: rgba(16, 185, 129, 0.14);
+    --amber: #f59e0b;
+    --amber-soft: rgba(245, 158, 11, 0.14);
+    --red: #ef4444;
+    --red-soft: rgba(239, 68, 68, 0.14);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.6);
+    --shadow-md: 0 12px 32px rgba(0, 0, 0, 0.85);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { min-height: 100%; }
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ─── Update banner ─── */
+  .update-banner {
+    display: none;
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-bottom: 1px solid var(--border);
+    padding: 8px 20px;
+    font-size: 13px;
+    font-weight: 600;
+    text-align: center;
+  }
+  .update-banner a { color: var(--accent); text-decoration: underline; margin-left: 8px; }
+
+  /* ─── Top header bar ─── */
+  .topnav {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(8px);
+  }
+  .topnav-inner {
+    width: 100%;
+    margin: 0 auto;
+    padding: 0 28px;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; flex-shrink: 0; }
+  .brand-mark {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: var(--accent); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 13px; letter-spacing: -0.03em;
+  }
+  .brand-name { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; color: var(--text); }
+  .nav-links { display: flex; align-items: center; gap: 4px; overflow-x: auto; }
+  .nav-item {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: transparent; border: none; color: var(--muted);
+    font-family: inherit; font-size: 14px; font-weight: 600;
+    padding: 8px 13px; border-radius: 8px; cursor: pointer;
+    white-space: nowrap; transition: background .15s, color .15s;
+  }
+  .nav-item:hover { background: var(--surface-2); color: var(--text); }
+  .nav-item.active { background: var(--accent-soft); color: var(--accent); }
+  .nav-badge {
+    font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px;
+    background: var(--surface-2); color: var(--muted);
+  }
+  .nav-badge.red { background: var(--red-soft); color: var(--red); }
+  .topnav-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  .icon-btn {
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2);
+    height: 34px; padding: 0 11px; border-radius: 8px;
+    font-family: inherit; font-size: 12px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .icon-btn:disabled { opacity: .6; cursor: not-allowed; }
+
+  /* ─── Page container ─── */
+  .page { width: 100%; margin: 0 auto; padding: 20px 28px 64px; flex: 1; }
+
+  /* ─── Hero home state ─── */
+  .search-shell { transition: padding .2s ease; }
+  .search-shell.is-home { max-width: 760px; margin: 0 auto; padding: 84px 0 40px; text-align: center; }
+  .hero-only { display: none; }
+  .search-shell.is-home .hero-only { display: block; }
+  .hero-eyebrow {
+    display: inline-block; font-size: 12px; font-weight: 600;
+    color: var(--accent); background: var(--accent-soft);
+    padding: 4px 12px; border-radius: 999px; margin-bottom: 16px;
+  }
+  .hero-title {
+    font-size: clamp(30px, 4.5vw, 44px); font-weight: 800;
+    letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 12px;
+  }
+  .hero-sub { font-size: 16px; color: var(--muted); margin: 0 auto 30px; max-width: 560px; }
+
+  /* ─── Search bar ─── */
+  .search-row { display: flex; gap: 10px; align-items: stretch; }
+  .search-input-wrap { flex: 1; position: relative; display: flex; align-items: center; }
+  .search-icon { position: absolute; left: 16px; font-size: 18px; color: var(--muted); pointer-events: none; }
+  #query {
+    width: 100%; height: 48px; padding: 0 16px 0 44px;
+    font-family: inherit; font-size: 15px; color: var(--text);
+    background: var(--surface); border: 1.5px solid var(--border-strong);
+    border-radius: 12px; outline: none; box-shadow: var(--shadow-sm);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .search-shell.is-home #query { height: 54px; font-size: 16px; border-radius: 14px; box-shadow: var(--shadow-md); }
+  #query:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .btn-primary {
+    background: var(--accent); color: #fff; border: none; border-radius: 12px;
+    padding: 0 22px; height: 48px; font-family: inherit; font-size: 14px;
+    font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .15s;
+  }
+  .search-shell.is-home .btn-primary { height: 54px; padding: 0 28px; font-size: 15px; border-radius: 14px; }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--surface); color: var(--text-2); border: 1px solid var(--border-strong);
+    border-radius: 8px; padding: 7px 13px; font-family: inherit; font-size: 12px;
+    font-weight: 600; cursor: pointer; white-space: nowrap;
+  }
+  .btn-secondary:hover { background: var(--surface-2); color: var(--text); }
+
+  /* ─── Quick chips & home stats ─── */
+  .quick-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 18px; }
+  .chip-btn {
+    background: var(--surface); border: 1px solid var(--border); color: var(--text-2);
+    font-family: inherit; font-size: 12px; font-weight: 500;
+    padding: 6px 13px; border-radius: 999px; cursor: pointer;
+    transition: border-color .15s, color .15s;
+  }
+  .chip-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .home-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 44px; }
+  .home-stat {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+    padding: 18px 14px; box-shadow: var(--shadow-sm); cursor: pointer;
+    transition: border-color .15s, transform .15s;
+  }
+  .home-stat:hover { border-color: var(--accent); transform: translateY(-1px); }
+  .home-stat-num { font-size: 26px; font-weight: 800; letter-spacing: -0.02em; }
+  .home-stat-label { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  /* ─── Filter sidebar (WeLib 2-column layout) ─── */
+  .results-layout {
+    display: grid;
+    grid-template-columns: 260px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    margin-top: 18px;
+  }
+  .filter-sidebar {
+    position: sticky;
+    top: 76px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    box-shadow: var(--shadow-sm);
+    text-align: left;
+  }
+  .filter-sidebar-title {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: .08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .results-main { min-width: 0; }
+  .results-main .section-head { margin-top: 0; }
+  .filter-field { display: flex; flex-direction: column; gap: 5px; }
+  .filter-field label { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+  .select {
+    background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-family: inherit; font-size: 13px;
+    font-weight: 500; outline: none; cursor: pointer; width: 100%;
+  }
+  .select:focus { border-color: var(--accent); }
+  @media (max-width: 860px) {
+    .results-layout { grid-template-columns: 1fr; }
+    .filter-sidebar { position: static; }
+  }
+
+  /* ─── Section header ─── */
+  .section-panel { display: none; }
+  .section-panel.active { display: block; }
+  .section-head {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    flex-wrap: wrap; gap: 12px; margin: 22px 0 14px;
+  }
+  .section-title { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; }
+  .section-meta { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .toolbar .select { width: auto; min-width: 150px; }
+  .pills-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+  /* ─── Badges & pills ─── */
+  .mono-badge {
+    display: inline-block; font-family: var(--mono); font-size: 11px; font-weight: 600;
+    padding: 2px 7px; border-radius: 5px; background: var(--surface-2);
+    border: 1px solid var(--border); color: var(--text-2); white-space: nowrap;
+  }
+  .collection-badge {
+    display: inline-block; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 5px; background: var(--accent-soft);
+    color: var(--accent); white-space: nowrap;
+  }
+  .source-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600;
+    background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); white-space: nowrap;
+  }
+  .source-pill.epublibre { background: var(--green-soft); color: var(--green); border-color: transparent; }
+  .source-pill.libgen { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+  .source-pill.error-chip { background: var(--red-soft); color: var(--red); border-color: transparent; }
+  .status-pill.running { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+  .status-pill.done { background: var(--green-soft); color: var(--green); border-color: transparent; }
+  .status-pill.error { background: var(--red-soft); color: var(--red); border-color: transparent; }
+  .status-pill.queued { background: var(--amber-soft); color: var(--amber); border-color: transparent; }
+  .dot { width: 6px; height: 6px; border-radius: 50%; display: inline-block; background: currentColor; }
+
+  /* ─── Book cards ─── */
+  .book-list { display: flex; flex-direction: column; gap: 10px; }
+  .book-card-row {
+    display: flex; align-items: stretch; gap: 18px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow-sm);
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .book-card-row:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+  .book-card-cover {
+    width: 84px; height: 124px; border-radius: 6px; object-fit: cover;
+    flex-shrink: 0; background: var(--surface-2); border: 1px solid var(--border);
+    transition: transform .18s ease, box-shadow .18s ease; position: relative;
+  }
+  img.book-card-cover { cursor: zoom-in; }
+  img.book-card-cover:hover { transform: scale(1.18); z-index: 25; box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
+  .book-card-cover-ph {
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 24px; color: var(--muted);
+    background: linear-gradient(135deg, var(--surface-2), var(--border));
+  }
+  .book-card-body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 5px; }
+  .book-card-title {
+    font-size: 16px; font-weight: 700; color: var(--text); line-height: 1.3; cursor: pointer;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .book-card-title:hover { color: var(--accent); text-decoration: underline; }
+  .book-card-author { font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .book-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
+  .book-card-genres { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .book-card-synopsis {
+    font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 2px;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .book-card-actions { display: flex; flex-direction: column; justify-content: center; gap: 8px; flex-shrink: 0; width: 132px; }
+  .btn-download {
+    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    padding: 9px 14px; font-family: inherit; font-size: 12.5px; font-weight: 700;
+    cursor: pointer; width: 100%; text-align: center; transition: background .15s;
+  }
+  .btn-download:hover { background: var(--accent-hover); }
+  .btn-download:disabled { opacity: .6; cursor: not-allowed; }
+  .btn-ghost {
+    width: 100%; background: transparent; color: var(--text-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: 12px;
+    font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .btn-ghost:hover { background: var(--surface-2); color: var(--text); }
+  .book-list-empty {
+    text-align: center; padding: 48px 20px; color: var(--muted); background: var(--surface);
+    border: 1px dashed var(--border-strong); border-radius: var(--radius); font-size: 14px;
+  }
+  .book-list-empty.error-cell { color: var(--red); border-color: var(--red); background: var(--red-soft); }
+
+  /* ─── Downloads table ─── */
+  .table-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow-x: auto; box-shadow: var(--shadow-sm); }
+  .data-table { width: 100%; border-collapse: collapse; min-width: 640px; }
+  .data-table th {
+    text-align: left; font-size: 11px; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted); padding: 12px 16px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+  }
+  .data-table td { padding: 12px 16px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  .data-table tr:last-child td { border-bottom: none; }
+  .book-title-main { font-weight: 600; font-size: 13.5px; }
+  .book-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .empty-cell { text-align: center; padding: 36px 16px !important; color: var(--muted); }
+  .mono-detail { font-family: var(--mono); font-size: 11px; color: var(--muted); word-break: break-all; }
+  .error-detail { font-size: 12px; color: var(--red); word-break: break-word; }
+
+  .dl-progress-wrap { display: flex; flex-direction: column; gap: 4px; min-width: 170px; }
+  .dl-progress { width: 100%; height: 7px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); overflow: hidden; }
+  .dl-progress-fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s ease; }
+  .dl-progress-text { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+
+  /* ─── Pagination ─── */
+  .pagination { display: flex; justify-content: center; gap: 6px; margin-top: 24px; flex-wrap: wrap; }
+  .pagination button {
+    padding: 7px 14px; background: var(--surface); color: var(--text-2);
+    border: 1px solid var(--border); border-radius: 8px;
+    font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .pagination button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+  .pagination button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pagination button:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* ─── Modals ─── */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, .68); backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center; z-index: 200; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex; }
+  #img-modal { z-index: 300; }
+  .modal-img-wrap { position: relative; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .modal-img-wrap img { max-width: 82vw; max-height: 82vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+  .modal-img-caption { font-size: 13px; font-weight: 600; color: #f8fafc; text-align: center; }
+  .modal-card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+    max-width: 660px; width: 100%; max-height: 88vh; overflow-y: auto;
+    padding: 24px; box-shadow: var(--shadow-md); position: relative;
+  }
+  .modal-close {
+    position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
+    border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2);
+    font-size: 18px; cursor: pointer; line-height: 1;
+  }
+  .modal-close:hover { background: var(--border); color: var(--text); }
+  .modal-header { display: flex; gap: 18px; align-items: flex-start; margin-bottom: 18px; }
+  .modal-cover { width: 112px; height: 164px; border-radius: 8px; object-fit: cover; flex-shrink: 0; border: 1px solid var(--border); background: var(--surface-2); cursor: zoom-in; }
+  .modal-title { font-size: 20px; font-weight: 800; margin-bottom: 4px; padding-right: 32px; }
+  .modal-author { font-size: 14px; color: var(--muted); margin-bottom: 10px; }
+  .modal-meta { display: flex; flex-wrap: wrap; gap: 6px; }
+  .modal-synopsis-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
+  .modal-synopsis { font-size: 13.5px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; margin-bottom: 18px; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .modal-actions .btn-primary { height: 40px; padding: 0 20px; border-radius: 9px; }
+
+  .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin .8s linear infinite; vertical-align: -2px; margin-right: 8px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  footer { border-top: 1px solid var(--border); padding: 18px 20px; text-align: center; font-size: 12px; color: var(--muted); }
+
+  @media (max-width: 720px) {
+    .search-shell.is-home { padding: 48px 0 24px; }
+    .home-stats { grid-template-columns: 1fr; margin-top: 28px; }
+    .book-card-row { flex-direction: column; }
+    .book-card-actions { flex-direction: row; width: 100%; }
+    .brand-name { display: none; }
+  }
+
+  /* ─── Animations & micro-interactions ─── */
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: translateY(10px) scale(.96); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes backdropFade {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: .55; }
+  }
+  @keyframes progressShimmer {
+    0% { background-position: 0 0; }
+    100% { background-position: 32px 0; }
+  }
+
+  /* Smooth tab switch */
+  .section-panel.active {
+    animation: fadeUp .28s cubic-bezier(.22, 1, .36, 1) both;
+  }
+
+  /* Hero entrance stagger */
+  .search-shell.is-home .hero-eyebrow { animation: fadeUp .4s ease-out .02s both; }
+  .search-shell.is-home .hero-title { animation: fadeUp .45s ease-out .08s both; }
+  .search-shell.is-home .hero-sub { animation: fadeUp .45s ease-out .14s both; }
+  .search-shell.is-home .search-row { animation: fadeUp .45s ease-out .20s both; }
+  .search-shell.is-home .quick-chips { animation: fadeUp .45s ease-out .26s both; }
+  .search-shell.is-home .home-stats { animation: fadeUp .5s ease-out .32s both; }
+
+  /* Filter sidebar reveal */
+  .filter-sidebar {
+    animation: fadeUp .26s cubic-bezier(.22, 1, .36, 1) both;
+  }
+
+  /* Book cards lift + staggered entrance */
+  .book-card-row {
+    animation: fadeUp .32s cubic-bezier(.22, 1, .36, 1) both;
+    transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .15s, box-shadow .18s;
+  }
+  .book-card-row:hover { transform: translateY(-2px); }
+  .book-card-row:nth-child(1) { animation-delay: .02s; }
+  .book-card-row:nth-child(2) { animation-delay: .05s; }
+  .book-card-row:nth-child(3) { animation-delay: .08s; }
+  .book-card-row:nth-child(4) { animation-delay: .11s; }
+  .book-card-row:nth-child(5) { animation-delay: .14s; }
+  .book-card-row:nth-child(6) { animation-delay: .17s; }
+  .book-card-row:nth-child(7) { animation-delay: .20s; }
+  .book-card-row:nth-child(8) { animation-delay: .23s; }
+  .book-card-row:nth-child(n+9) { animation-delay: .25s; }
+
+  /* Tactile button & chip feedback */
+  .btn-primary, .btn-download, .btn-secondary, .btn-ghost, .chip-btn, .icon-btn, .nav-item, .pagination button {
+    transition: transform .12s ease, background .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease;
+  }
+  .btn-primary:active:not(:disabled),
+  .btn-download:active:not(:disabled),
+  .btn-secondary:active:not(:disabled),
+  .btn-ghost:active:not(:disabled),
+  .chip-btn:active,
+  .icon-btn:active:not(:disabled),
+  .pagination button:active:not(:disabled) {
+    transform: scale(.96);
+  }
+  .chip-btn:hover { transform: translateY(-1px); }
+  .home-stat {
+    transition: transform .18s cubic-bezier(.22, 1, .36, 1), border-color .15s, box-shadow .18s;
+  }
+  .home-stat:hover { transform: translateY(-3px); box-shadow: var(--shadow-md); }
+  .brand-mark { transition: transform .22s cubic-bezier(.22, 1, .36, 1); }
+  .brand:hover .brand-mark { transform: rotate(-6deg) scale(1.06); }
+
+  /* Modals */
+  @keyframes backdropFadeOut {
+    from { opacity: 1; }
+    to { opacity: 0; }
+  }
+  @keyframes modalPopOut {
+    from { opacity: 1; transform: translateY(0) scale(1); }
+    to { opacity: 0; transform: translateY(10px) scale(.96); }
+  }
+  .modal-backdrop.open { animation: backdropFade .18s ease-out both; }
+  .modal-backdrop.open .modal-card,
+  .modal-backdrop.open .modal-img-wrap { animation: modalPop .24s cubic-bezier(.22, 1, .36, 1) both; }
+  .modal-backdrop.closing { animation: backdropFadeOut .18s ease-in both; pointer-events: none; }
+  .modal-backdrop.closing .modal-card,
+  .modal-backdrop.closing .modal-img-wrap { animation: modalPopOut .18s ease-in both; }
+
+  /* Pulsing dot & animated progress bar for active downloads */
+  .status-pill.running .dot { animation: pulseDot 1.3s ease-in-out infinite; }
+  .dl-progress-fill {
+    background-image: linear-gradient(
+      45deg,
+      rgba(255, 255, 255, .22) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(255, 255, 255, .22) 50%,
+      rgba(255, 255, 255, .22) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: 32px 32px;
+    animation: progressShimmer 1s linear infinite;
+  }
+
+  /* Accessibility: honor reduced motion */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: .01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: .01ms !important;
+    }
+  }
+
+  /* ─── Mini floating downloads dock (bottom-left) ─── */
+  .dl-dock {
+    position: fixed;
+    left: 18px;
+    bottom: 18px;
+    width: 320px;
+    max-width: calc(100vw - 36px);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--shadow-md);
+    z-index: 150;
+    overflow: hidden;
+    display: none;
+    animation: fadeUp .22s cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .dl-dock.visible { display: block; }
+  .dl-dock-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    background: var(--surface-2);
+    border-bottom: 1px solid var(--border);
+  }
+  .dl-dock.minimized .dl-dock-head { border-bottom: none; }
+  .dl-dock-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    cursor: pointer;
+    min-width: 0;
+  }
+  .dl-dock-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .dl-dock-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .dl-dock-btn:hover { background: var(--border); color: var(--text); }
+  .dl-dock-list {
+    max-height: 210px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+  }
+  .dl-dock.minimized .dl-dock-list { display: none; }
+  .dl-dock-item {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .dl-dock-item:last-child { border-bottom: none; }
+  .dl-dock-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dl-dock-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+  }
+  .dl-dock-meta {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .dl-dock-meta.done { color: var(--green); }
+  .dl-dock-meta.error { color: var(--red); }
+  .dl-dock-mini-btn {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--text-2);
+    font-family: inherit;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 5px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .dl-dock-mini-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .dl-dock .dl-progress { height: 5px; }
+
+  /* ─── Multi-select checkbox & batch bar ─── */
+  .book-card-row.selected {
+    border-color: var(--accent) !important;
+    background: var(--accent-soft);
+  }
+  .book-select-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    padding-right: 2px;
+  }
+  .book-select-cb {
+    width: 17px;
+    height: 17px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+  .batch-bar {
+    position: fixed;
+    bottom: 18px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--surface);
+    border: 1px solid var(--accent);
+    border-radius: 999px;
+    padding: 8px 10px 8px 18px;
+    display: none;
+    align-items: center;
+    gap: 10px;
+    box-shadow: var(--shadow-md);
+    z-index: 160;
+    animation: fadeUp .2s cubic-bezier(.22, 1, .36, 1) both;
+  }
+  .batch-bar.visible { display: flex; }
+  .batch-count { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .batch-bar .btn-primary { height: 34px; padding: 0 16px; border-radius: 999px; font-size: 12.5px; }
+  .batch-bar .btn-secondary { border-radius: 999px; padding: 6px 12px; }
+</style>
+</head>
+<body>
+  <div class="update-banner" id="update-banner"></div>
+
+  <header class="topnav">
+    <div class="topnav-inner">
+      <div class="brand" id="brand-home" title="Ir al inicio">
+        <div class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M12 18c0-2.6 2.1-4.5 4.7-4.5H32v37H16.7C14.1 50.5 12 48.6 12 46V18zm40 0c0-2.6-2.1-4.5-4.7-4.5H32v37h15.3c2.6 0 4.7-1.9 4.7-4.5V18z" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/><line x1="32" y1="13.5" x2="32" y2="50.5" stroke="#ffffff" stroke-width="5"/></svg></div>
+        <span class="brand-name">epub-search</span>
+      </div>
+      <nav class="nav-links">
+        <button class="nav-item active" data-tab="buscar">Buscador</button>
+        <button class="nav-item" data-tab="novedades">Novedades</button>
+        <button class="nav-item" data-tab="generos">Géneros <span class="nav-badge" id="badge-generos">0</span></button>
+        <button class="nav-item" data-tab="descargas">Descargas <span class="nav-badge" id="badge-descargas">0</span></button>
+      </nav>
+      <div class="topnav-right">
+        <button class="icon-btn" id="btn-update-db" title="Actualizar catálogo local desde EpubLibre">↻ Actualizar</button>
+        <button class="icon-btn" id="theme-toggle" title="Cambiar tema">☾ Oscuro</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page">
+    <!-- BUSCADOR -->
+    <section class="section-panel active" id="tab-buscar">
+      <div class="search-shell is-home" id="search-shell">
+        <div class="hero-only">
+          <div class="hero-eyebrow" id="hero-badge">Cargando catálogo local…</div>
+          <h1 class="hero-title">Tu biblioteca de libros</h1>
+          <p class="hero-sub">Busca al instante en tu catálogo local de EpubLibre y en LibGen, filtra por idioma o género y descarga a la carpeta que elijas.</p>
+        </div>
+
+        <div class="search-row">
+          <div class="search-input-wrap">
+            <span class="search-icon">⌕</span>
+            <input type="text" id="query" placeholder="Buscar título, autor, género o sinopsis…" autocomplete="off">
+          </div>
+          <button class="btn-primary" id="search-btn">Buscar</button>
+        </div>
+
+        <div class="hero-only">
+          <div class="quick-chips">
+            <button class="chip-btn" data-q="Freida McFadden">Freida McFadden</button>
+            <button class="chip-btn" data-q="Andy Weir">Andy Weir</button>
+            <button class="chip-btn" data-q="Dune">Dune</button>
+            <button class="chip-btn" data-q="Borges">Borges</button>
+            <button class="chip-btn" data-q="Dolores Redondo">Dolores Redondo</button>
+          </div>
+          <div class="home-stats">
+            <div class="home-stat" data-go="novedades">
+              <div class="home-stat-num" id="stat-total">—</div>
+              <div class="home-stat-label">Libros locales · ver novedades</div>
+            </div>
+            <div class="home-stat" data-go="generos">
+              <div class="home-stat-num" id="stat-generos">—</div>
+              <div class="home-stat-label">Géneros y categorías</div>
+            </div>
+            <div class="home-stat" data-go="descargas">
+              <div class="home-stat-num" id="stat-descargas">0</div>
+              <div class="home-stat-label">Descargas en sesión</div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div id="results-wrap" style="display:none;">
+        <div class="results-layout">
+          <aside class="filter-sidebar">
+            <div class="filter-sidebar-title">Filtros</div>
+            <div class="filter-field">
+              <label for="search-sort">Order by</label>
+              <select class="select" id="search-sort">
+                <option value="relevance">Relevancia</option>
+                <option value="rating">Valoración</option>
+                <option value="year_desc">Año (más reciente)</option>
+                <option value="year_asc">Año (más antiguo)</option>
+                <option value="title">Título (A–Z)</option>
+                <option value="author">Autor (A–Z)</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="search-ext">Filetype</label>
+              <select class="select" id="search-ext">
+                <option value="all">Todos (EPUB / PDF)</option>
+                <option value="epub" selected>EPUB</option>
+                <option value="pdf">PDF</option>
+                <option value="mobi">MOBI</option>
+                <option value="azw3">AZW3</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="lang">Language</label>
+              <select class="select" id="lang">
+                <option value="es">Español</option>
+                <option value="ca">Català</option>
+                <option value="en">English</option>
+                <option value="fr">Français</option>
+                <option value="de">Deutsch</option>
+                <option value="it">Italiano</option>
+                <option value="todos">Todos los idiomas</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="search-content">Content / Género</label>
+              <select class="select" id="search-content">
+                <option value="">Todos los géneros</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="search-access">Access</label>
+              <select class="select" id="search-access">
+                <option value="all">Todo</option>
+                <option value="magnet">Con magnet (EpubLibre)</option>
+                <option value="direct">Descarga directa (LibGen)</option>
+              </select>
+            </div>
+            <div class="filter-field">
+              <label for="search-source">Source</label>
+              <select class="select" id="search-source">
+                <option value="all">Todas las fuentes</option>
+                <option value="local" selected>EpubLibre (local)</option>
+                <option value="libgen">LibGen</option>
+              </select>
+            </div>
+          </aside>
+          <div class="results-main">
+            <div class="section-head">
+              <div>
+                <div class="section-title" id="results-heading">Resultados</div>
+                <div class="section-meta" id="results-meta"></div>
+              </div>
+              <div class="pills-row" id="results-source-pills"></div>
+            </div>
+            <div class="book-list" id="results-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- NOVEDADES -->
+    <section class="section-panel" id="tab-novedades">
+      <div class="results-layout">
+        <aside class="filter-sidebar">
+          <div class="filter-sidebar-title">Filtros</div>
+          <div class="filter-field">
+            <label for="novedades-genero">Género</label>
+            <select class="select" id="novedades-genero">
+              <option value="">Todos los géneros</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="novedades-lang">Idioma</label>
+            <select class="select" id="novedades-lang">
+              <option value="">Todos los idiomas</option>
+              <option value="es">Español</option>
+              <option value="ca">Catalán</option>
+              <option value="en">Inglés</option>
+              <option value="fr">Francés</option>
+              <option value="de">Alemán</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="novedades-per-page">Por página</label>
+            <select class="select" id="novedades-per-page">
+              <option value="25">25 por página</option>
+              <option value="50" selected>50 por página</option>
+              <option value="100">100 por página</option>
+            </select>
+          </div>
+        </aside>
+        <div class="results-main">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Novedades</div>
+              <div class="section-meta" id="novedades-meta">Libros más recientes añadidos a EpubLibre</div>
+            </div>
+          </div>
+          <div class="book-list" id="novedades-list">
+            <div class="book-list-empty">Cargando novedades…</div>
+          </div>
+          <div class="pagination" id="novedades-pagination"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GÉNEROS -->
+    <section class="section-panel" id="tab-generos">
+      <div class="results-layout">
+        <aside class="filter-sidebar">
+          <div class="filter-sidebar-title">Filtros</div>
+          <div class="filter-field">
+            <label for="gen-select">Género</label>
+            <select class="select" id="gen-select">
+              <option value="">Todos los géneros</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="gen-lang">Idioma</label>
+            <select class="select" id="gen-lang">
+              <option value="">Todos los idiomas</option>
+              <option value="es">Español</option>
+              <option value="ca">Catalán</option>
+              <option value="en">Inglés</option>
+              <option value="fr">Francés</option>
+              <option value="de">Alemán</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="gen-ordenar">Ordenar por</label>
+            <select class="select" id="gen-ordenar">
+              <option value="rating">Valoración</option>
+              <option value="titulo">Título</option>
+              <option value="autor">Autor</option>
+              <option value="year">Año</option>
+            </select>
+          </div>
+        </aside>
+        <div class="results-main">
+          <div class="section-head">
+            <div>
+              <div class="section-title">Géneros y categorías</div>
+              <div class="section-meta" id="generos-meta">Explora el catálogo por género</div>
+            </div>
+          </div>
+          <div class="book-list" id="generos-list">
+            <div class="book-list-empty">Cargando catálogo…</div>
+          </div>
+          <div class="pagination" id="generos-pagination"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DESCARGAS -->
+    <section class="section-panel" id="tab-descargas">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Descargas</div>
+          <div class="section-meta" id="downloads-meta">0 descargas en esta sesión</div>
+        </div>
+        <button class="btn-secondary" id="btn-clear-downloads">Limpiar completadas</button>
+      </div>
+      <div class="table-card">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Libro</th>
+              <th>Fuente</th>
+              <th>Estado</th>
+              <th>Progreso / Destino</th>
+            </tr>
+          </thead>
+          <tbody id="downloads-body">
+            <tr><td colspan="4" class="empty-cell">Aún no hay descargas en esta sesión.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer id="app-footer">epub-search · Por Jaime León · Herramienta local de búsqueda e indexación (no aloja libros)</footer>
+
+  <!-- Lightbox portada -->
+  <div class="modal-backdrop" id="img-modal">
+    <div class="modal-img-wrap">
+      <button class="modal-close" id="img-modal-close" title="Cerrar" style="position:fixed;top:18px;right:18px;">×</button>
+      <img id="img-modal-src" src="" alt="Portada ampliada">
+      <div class="modal-img-caption" id="img-modal-caption"></div>
+    </div>
+  </div>
+
+  <!-- Modal detalles y sinopsis -->
+  <div class="modal-backdrop" id="book-modal">
+    <div class="modal-card">
+      <button class="modal-close" id="book-modal-close" title="Cerrar">×</button>
+      <div class="modal-header">
+        <img class="modal-cover" id="book-modal-cover" src="" alt="" style="display:none;">
+        <div style="min-width:0;flex:1;">
+          <div class="modal-title" id="book-modal-title"></div>
+          <div class="modal-author" id="book-modal-author"></div>
+          <div class="modal-meta" id="book-modal-meta"></div>
+        </div>
+      </div>
+      <div class="modal-synopsis-label">Sinopsis</div>
+      <div class="modal-synopsis" id="book-modal-synopsis"></div>
+      <div class="modal-actions" id="book-modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Modal actualización de catálogo -->
+  <div class="modal-backdrop" id="update-modal">
+    <div class="modal-card" style="max-width:440px;">
+      <button class="modal-close" id="update-modal-close" title="Cerrar">×</button>
+      <div class="modal-title" style="margin-bottom:8px;">Actualizar catálogo</div>
+      <div id="update-modal-body" style="display:flex;align-items:center;gap:10px;font-size:14px;color:var(--text-2);padding:10px 0 18px;">
+        <span class="spinner" id="update-modal-spinner"></span>
+        <span id="update-modal-msg">Iniciando actualización…</span>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-primary" id="update-modal-ok" style="display:none;">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mini widget flotante de descargas (abajo a la izquierda) -->
+  <div class="dl-dock" id="dl-dock" aria-live="polite">
+    <div class="dl-dock-head">
+      <div class="dl-dock-title" id="dl-dock-title" title="Ver todas las descargas">
+        <span class="dot" id="dl-dock-dot" style="background:var(--accent);"></span>
+        <span id="dl-dock-label">Descargas</span>
+      </div>
+      <div class="dl-dock-actions">
+        <button class="dl-dock-btn" id="dl-dock-min" title="Minimizar">—</button>
+        <button class="dl-dock-btn" id="dl-dock-close" title="Ocultar">×</button>
+      </div>
+    </div>
+    <div class="dl-dock-list" id="dl-dock-list"></div>
+  </div>
+
+  <!-- Barra de descarga en lote (centro inferior) -->
+  <div class="batch-bar" id="batch-bar">
+    <span class="batch-count" id="batch-count">0 seleccionados</span>
+    <button class="btn-secondary" id="batch-clear">Limpiar</button>
+    <button class="btn-primary" id="batch-download">⬇ Descargar seleccionados</button>
+  </div>
+
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const state = {
+    tab: 'buscar',
+    stats: { total: 0, by_source: {} },
+    jobs: [],
+    dockDismissed: false,
+    dockKnownIds: new Set(),
+    selectedBooks: new Map(),
+    generosLoaded: false,
+    novedadesPage: 1,
+    generosPage: 1,
+  };
+  const LABELS = { local: 'EpubLibre', epublibre: 'EpubLibre', libgen: 'LibGen' };
+  const LANG_LABELS = { es: 'ES', ca: 'CA', en: 'EN', fr: 'FR', de: 'DE', gl: 'GL', it: 'IT', eo: 'EO', eu: 'EU', pt: 'PT', sv: 'SV', zh: 'ZH' };
+
+  function fmtNum(n) { try { return Number(n || 0).toLocaleString('es-ES'); } catch (e) { return String(n || 0); } }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+  async function getJSON(url, options) {
+    const r = await fetch(url, options);
+    if (!r.ok) {
+      let msg = r.status + ' ' + r.statusText;
+      try { const j = await r.json(); if (j && j.detail) msg = j.detail; } catch (e) {}
+      throw new Error(msg);
+    }
+    return await r.json();
+  }
+
+  function formatCollection(book) {
+    if (!book.collection) return '';
+    return book.volume ? `${book.collection} #${book.volume}` : book.collection;
+  }
+
+  function sourceBadge(src) {
+    const k = (src === 'epublibre' || src === 'local') ? 'epublibre' : (src === 'libgen' ? 'libgen' : '');
+    return el('span', 'source-pill ' + k, LABELS[src] || src || '—');
+  }
+  function statusPill(status) {
+    const map = {
+      queued: ['queued', 'En cola'],
+      running: ['running', 'Descargando'],
+      done: ['done', 'Completada'],
+      error: ['error', 'Error'],
+      cancelled: ['cancelled', 'Cancelada'],
+    };
+    const info = map[status] || ['queued', status || '—'];
+    const p = el('span', 'source-pill status-pill ' + info[0]);
+    p.appendChild(el('span', 'dot'));
+    p.appendChild(document.createTextNode(info[1]));
+    return p;
+  }
+
+  /* ─── URL state sync ─── */
+  function syncUrl(extra) {
+    const p = new URLSearchParams();
+    if (state.tab && state.tab !== 'buscar') p.set('tab', state.tab);
+    if (state.tab === 'buscar') {
+      const q = $('query').value.trim();
+      if (q) p.set('q', q);
+      if ($('lang').value !== 'es') p.set('lang', $('lang').value);
+      if ($('search-sort').value !== 'relevance') p.set('sort', $('search-sort').value);
+      if ($('search-ext').value !== 'epub') p.set('ext', $('search-ext').value);
+      if ($('search-content').value) p.set('content', $('search-content').value);
+      if ($('search-access').value !== 'all') p.set('access', $('search-access').value);
+      if ($('search-source').value !== 'local') p.set('source', $('search-source').value);
+    } else if (state.tab === 'novedades') {
+      if (state.novedadesPage > 1) p.set('page', String(state.novedadesPage));
+      if ($('novedades-lang').value) p.set('lang', $('novedades-lang').value);
+      if ($('novedades-genero').value) p.set('genero', $('novedades-genero').value);
+    } else if (state.tab === 'generos') {
+      if (state.generosPage > 1) p.set('page', String(state.generosPage));
+      if ($('gen-select').value) p.set('genero', $('gen-select').value);
+      if ($('gen-lang').value) p.set('lang', $('gen-lang').value);
+      if ($('gen-ordenar').value !== 'rating') p.set('sort', $('gen-ordenar').value);
+    }
+    if (extra) Object.entries(extra).forEach(([k, v]) => v ? p.set(k, v) : p.delete(k));
+    const qs = p.toString();
+    history.replaceState(null, '', qs ? ('?' + qs) : location.pathname);
+  }
+
+  /* ─── Theme ─── */
+  function initTheme() {
+    if (localStorage.getItem('epub-search-theme') === 'dark') document.body.classList.add('dark');
+    updateThemeBtn();
+  }
+  function updateThemeBtn() {
+    $('theme-toggle').textContent = document.body.classList.contains('dark') ? '☀ Claro' : '☾ Oscuro';
+  }
+  function toggleTheme() {
+    document.body.classList.toggle('dark');
+    localStorage.setItem('epub-search-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
+    updateThemeBtn();
+  }
+
+  /* ─── Navigation ─── */
+  function showTab(tab, opts) {
+    state.tab = tab;
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+    document.querySelectorAll('.section-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
+    if (tab === 'novedades') { loadGenerosOptions(); loadNovedades((opts && opts.page) || 1); }
+    else if (tab === 'generos') { loadGenerosOptions(); loadGenerosCatalogo((opts && opts.page) || 1); }
+    else if (tab === 'descargas') { refreshJobs(); syncUrl(); }
+    else { syncUrl(); }
+  }
+  function goHome() {
+    $('query').value = '';
+    $('search-shell').classList.add('is-home');
+    $('results-wrap').style.display = 'none';
+    showTab('buscar');
+    $('query').focus();
+  }
+
+  /* ─── Modals ─── */
+  function closeModal(id) {
+    const m = $(id);
+    if (!m || !m.classList.contains('open') || m.classList.contains('closing')) return;
+    m.classList.add('closing');
+    setTimeout(() => {
+      m.classList.remove('open', 'closing');
+    }, 180);
+  }
+  function openImageModal(src, caption) {
+    $('img-modal').classList.remove('closing');
+    $('img-modal-src').src = src;
+    $('img-modal-caption').textContent = caption || '';
+    $('img-modal').classList.add('open');
+  }
+  async function openBookModal(book) {
+    $('book-modal-title').textContent = book.title || '(sin título)';
+    $('book-modal-author').textContent = book.author || 'Autor desconocido';
+    $('book-modal-meta').innerHTML = '';
+    $('book-modal-actions').innerHTML = '';
+
+    const coverEl = $('book-modal-cover');
+    const coverUrl = book.cover_url || '';
+    if (coverUrl && /^https?:\/\//i.test(coverUrl)) {
+      const proxied = '/api/cover?url=' + encodeURIComponent(coverUrl);
+      coverEl.src = proxied;
+      coverEl.style.display = 'block';
+      coverEl.onclick = () => openImageModal(proxied, book.title || '');
+    } else {
+      coverEl.style.display = 'none';
+    }
+
+    $('book-modal-synopsis').textContent = book.synopsis || 'Cargando sinopsis…';
+    $('book-modal').classList.remove('closing');
+    $('book-modal').classList.add('open');
+
+    let detail = book;
+    const src = book.source || 'epublibre';
+    if ((!book.synopsis || String(book.synopsis).length >= 255) && book.source_id && src === 'epublibre') {
+      try {
+        detail = await getJSON('/api/libro/' + encodeURIComponent(src) + '/' + encodeURIComponent(book.source_id));
+      } catch (e) {}
+    }
+
+    const meta = $('book-modal-meta');
+    meta.innerHTML = '';
+    meta.appendChild(sourceBadge(src));
+    const col = formatCollection(detail);
+    if (col) meta.appendChild(el('span', 'collection-badge', col));
+    if (detail.year) meta.appendChild(el('span', 'mono-badge', String(detail.year)));
+    if (detail.language) meta.appendChild(el('span', 'mono-badge', LANG_LABELS[(detail.language || '').toLowerCase()] || String(detail.language).toUpperCase()));
+    if (detail.rating) meta.appendChild(el('span', 'mono-badge', '★ ' + detail.rating));
+    if (detail.pages) meta.appendChild(el('span', 'mono-badge', detail.pages + ' págs.'));
+    if (detail.genres) meta.appendChild(el('span', 'mono-badge', detail.genres));
+
+    $('book-modal-synopsis').textContent = (detail.synopsis && detail.synopsis.trim())
+      ? detail.synopsis.trim()
+      : 'No hay sinopsis disponible para este libro.';
+
+    const actions = $('book-modal-actions');
+    actions.innerHTML = '';
+    if (detail.magnet || src === 'libgen') {
+      const btn = el('button', 'btn-primary', '⬇ Descargar');
+      btn.addEventListener('click', () => startDownload(Object.assign({ source: src }, detail), btn));
+      actions.appendChild(btn);
+    }
+  }
+
+  /* ─── Book card renderer ─── */
+  function buildCardCover(book) {
+    const coverUrl = book.cover_url || '';
+    if (coverUrl && /^https?:\/\//i.test(coverUrl)) {
+      const proxied = '/api/cover?url=' + encodeURIComponent(coverUrl);
+      const img = document.createElement('img');
+      img.className = 'book-card-cover';
+      img.src = proxied;
+      img.alt = '';
+      img.loading = 'lazy';
+      img.title = 'Clic para ampliar portada';
+      img.addEventListener('click', e => { e.stopPropagation(); openImageModal(proxied, book.title || ''); });
+      img.onerror = function () {
+        this.replaceWith(el('div', 'book-card-cover book-card-cover-ph', ((book.title || '?').trim()[0] || '?').toUpperCase()));
+      };
+      return img;
+    }
+    return el('div', 'book-card-cover book-card-cover-ph', ((book.title || '?').trim()[0] || '?').toUpperCase());
+  }
+
+  function bookKey(book) {
+    const src = book.source || book._sourceKey || 'epublibre';
+    return src + ':' + String(book.source_id || book.download_hash || book.title || '');
+  }
+
+  function updateBatchBar() {
+    const bar = $('batch-bar');
+    const n = state.selectedBooks.size;
+    bar.classList.toggle('visible', n > 0);
+    $('batch-count').textContent = n === 1 ? '1 seleccionado' : `${n} seleccionados`;
+  }
+
+  function buildBookCard(book) {
+    const srcKey = book.source || book._sourceKey || 'epublibre';
+    const fullBook = Object.assign({ source: srcKey }, book);
+    const key = bookKey(fullBook);
+    const row = el('div', 'book-card-row' + (state.selectedBooks.has(key) ? ' selected' : ''));
+
+    if (book.magnet || srcKey === 'libgen') {
+      const selWrap = el('label', 'book-select-wrap');
+      selWrap.title = 'Seleccionar para descargar en lote';
+      const cb = document.createElement('input');
+      cb.type = 'checkbox';
+      cb.className = 'book-select-cb';
+      cb.checked = state.selectedBooks.has(key);
+      cb.addEventListener('change', () => {
+        if (cb.checked) state.selectedBooks.set(key, fullBook);
+        else state.selectedBooks.delete(key);
+        row.classList.toggle('selected', cb.checked);
+        updateBatchBar();
+      });
+      selWrap.appendChild(cb);
+      row.appendChild(selWrap);
+    }
+
+    row.appendChild(buildCardCover(book));
+
+    const body = el('div', 'book-card-body');
+    const title = el('div', 'book-card-title', book.title || '(sin título)');
+    title.addEventListener('click', () => openBookModal(Object.assign({ source: srcKey }, book)));
+    body.appendChild(title);
+    body.appendChild(el('div', 'book-card-author', book.author || 'Autor desconocido'));
+
+    const badges = el('div', 'book-card-badges');
+    badges.appendChild(sourceBadge(srcKey));
+    const col = formatCollection(book);
+    if (col) badges.appendChild(el('span', 'collection-badge', col));
+    badges.appendChild(el('span', 'mono-badge', (book.extension || 'epub').toUpperCase()));
+    const lc = (book.language || '').toLowerCase();
+    if (lc) badges.appendChild(el('span', 'mono-badge', LANG_LABELS[lc] || lc.toUpperCase()));
+    if (book.year) badges.appendChild(el('span', 'mono-badge', String(book.year)));
+    if (book.rating) badges.appendChild(el('span', 'mono-badge', '★ ' + book.rating));
+    if (book.pages) badges.appendChild(el('span', 'mono-badge', book.pages + ' págs.'));
+    body.appendChild(badges);
+
+    if (book.genres) body.appendChild(el('div', 'book-card-genres', book.genres));
+    if (book.synopsis && String(book.synopsis).trim()) {
+      body.appendChild(el('div', 'book-card-synopsis', String(book.synopsis).trim()));
+    }
+    row.appendChild(body);
+
+    const actions = el('div', 'book-card-actions');
+    if (book.magnet || srcKey === 'libgen') {
+      const dl = el('button', 'btn-download', '⬇ Descargar');
+      dl.addEventListener('click', () => startDownload(Object.assign({ source: srcKey }, book), dl));
+      actions.appendChild(dl);
+    }
+    row.appendChild(actions);
+    return row;
+  }
+
+  function renderPaginationBar(container, currentPage, totalPages, onPage) {
+    container.innerHTML = '';
+    if (totalPages <= 1) return;
+    const prev = el('button', '', '← Anterior');
+    prev.disabled = currentPage <= 1;
+    prev.addEventListener('click', () => { if (currentPage > 1) onPage(currentPage - 1); });
+    container.appendChild(prev);
+
+    const start = Math.max(1, currentPage - 2);
+    const end = Math.min(totalPages, currentPage + 2);
+    for (let i = start; i <= end; i++) {
+      const b = el('button', i === currentPage ? 'active' : '', String(i));
+      b.addEventListener('click', () => onPage(i));
+      container.appendChild(b);
+    }
+    const next = el('button', '', 'Siguiente →');
+    next.disabled = currentPage >= totalPages;
+    next.addEventListener('click', () => { if (currentPage < totalPages) onPage(currentPage + 1); });
+    container.appendChild(next);
+  }
+
+  /* ─── Search ─── */
+  async function doSearch() {
+    const q = $('query').value.trim();
+    if (!q) { $('query').focus(); return; }
+
+    state.tab = 'buscar';
+    $('search-shell').classList.remove('is-home');
+    $('results-wrap').style.display = 'block';
+    syncUrl();
+
+    const lang = $('lang').value;
+    const sort = $('search-sort').value;
+    const ext = $('search-ext').value;
+    const content = $('search-content').value;
+    const access = $('search-access').value;
+    const sourceVal = $('search-source').value;
+    const sources = sourceVal === 'local' ? 'local' : (sourceVal === 'libgen' ? 'libgen' : 'local,libgen');
+
+    const btn = $('search-btn');
+    btn.disabled = true;
+    btn.textContent = 'Buscando…';
+    $('results-heading').textContent = 'Resultados para "' + q + '"';
+    $('results-meta').textContent = 'Buscando en las fuentes seleccionadas…';
+    $('results-source-pills').innerHTML = '';
+
+    const list = $('results-list');
+    list.innerHTML = '';
+    const loading = el('div', 'book-list-empty');
+    loading.appendChild(el('span', 'spinner'));
+    loading.appendChild(document.createTextNode('Buscando…'));
+    list.appendChild(loading);
+
+    try {
+      const params = new URLSearchParams({ q, lang, sources, limit: '25', sort, ext, access });
+      if (content) params.append('content', content);
+      const data = await getJSON('/api/search?' + params.toString());
+
+      const merged = [];
+      const counts = { local: 0, libgen: 0 };
+      const errors = [];
+      for (const key of ['local', 'libgen']) {
+        if (!Array.isArray(data[key])) continue;
+        if (data[key].length === 1 && data[key][0] && ('error' in data[key][0])) {
+          errors.push(LABELS[key] + ': ' + (data[key][0].error || 'Error o tiempo de espera agotado'));
+          continue;
+        }
+        counts[key] = data[key].length;
+        for (const item of data[key]) {
+          merged.push(Object.assign({ _sourceKey: key, source: item.source || (key === 'local' ? 'epublibre' : key) }, item));
+        }
+      }
+
+      const pills = $('results-source-pills');
+      pills.innerHTML = '';
+      if (sources.includes('local')) {
+        const err = errors.find(e => e.startsWith('EpubLibre'));
+        pills.appendChild(el('span', 'source-pill ' + (err ? 'error-chip' : 'epublibre'), err ? 'EpubLibre: error' : 'EpubLibre: ' + counts.local));
+      }
+      if (sources.includes('libgen') && !content) {
+        const err = errors.find(e => e.startsWith('LibGen'));
+        pills.appendChild(el('span', 'source-pill ' + (err ? 'error-chip' : 'libgen'), err ? 'LibGen: error' : 'LibGen: ' + counts.libgen));
+      }
+
+      $('results-meta').textContent = merged.length + ' resultado' + (merged.length === 1 ? '' : 's') + (errors.length ? ' · ' + errors.join(' · ') : '');
+      list.innerHTML = '';
+      if (!merged.length) {
+        list.appendChild(el('div', 'book-list-empty' + (errors.length ? ' error-cell' : ''), errors.length ? errors.join(' · ') : 'Sin resultados. Prueba con otras palabras o filtros.'));
+      } else {
+        for (const book of merged) list.appendChild(buildBookCard(book));
+      }
+    } catch (e) {
+      list.innerHTML = '';
+      list.appendChild(el('div', 'book-list-empty error-cell', 'Error en la búsqueda: ' + e.message));
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Buscar';
+    }
+  }
+
+  /* ─── Generos, Novedades, Stats, Version ─── */
+  async function loadGenerosOptions() {
+    if (state.generosLoaded) return;
+    try {
+      const data = await getJSON('/api/generos');
+      const list = data.generos || [];
+      $('badge-generos').textContent = String(list.length);
+      $('stat-generos').textContent = fmtNum(list.length);
+      for (const id of ['novedades-genero', 'gen-select', 'search-content']) {
+        const sel = $(id);
+        if (!sel) continue;
+        const prev = sel.value || sel.dataset.pending || '';
+        sel.innerHTML = '<option value="">Todos los géneros</option>';
+        for (const g of list) {
+          const opt = document.createElement('option');
+          opt.value = g.nombre;
+          opt.textContent = g.nombre + ' (' + g.total + ')';
+          sel.appendChild(opt);
+        }
+        sel.value = prev;
+        delete sel.dataset.pending;
+      }
+      state.generosLoaded = true;
+    } catch (e) {}
+  }
+
+  async function refreshStats() {
+    try {
+      const data = await getJSON('/api/stats');
+      state.stats = data;
+      const total = data.total || 0;
+      $('stat-total').textContent = fmtNum(total);
+      $('hero-badge').textContent = fmtNum(total) + ' libros indexados en tu base local';
+    } catch (e) {}
+  }
+
+  async function checkVersion() {
+    try {
+      const v = await getJSON('/api/version');
+      $('app-footer').textContent = `epub-search v${v.current} · Por Jaime León · Herramienta local de búsqueda e indexación (no aloja libros)`;
+      if (v.update_available) {
+        const b = $('update-banner');
+        b.innerHTML = '';
+        b.appendChild(document.createTextNode(`Nueva versión disponible: v${v.latest} (tienes v${v.current})`));
+        if (v.download_url) {
+          const a = document.createElement('a');
+          a.href = v.download_url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'Descargar';
+          b.appendChild(a);
+        }
+        b.style.display = 'block';
+      }
+    } catch (e) {}
+  }
+
+  async function loadNovedades(page) {
+    state.novedadesPage = page;
+    syncUrl();
+    const lang = $('novedades-lang').value;
+    const genero = $('novedades-genero').value || $('novedades-genero').dataset.pending || '';
+    const perPage = $('novedades-per-page').value;
+    const list = $('novedades-list');
+    const pag = $('novedades-pagination');
+    list.innerHTML = '<div class="book-list-empty"><span class="spinner"></span>Cargando novedades…</div>';
+    pag.innerHTML = '';
+    try {
+      const params = new URLSearchParams({ pagina: page, por_pagina: perPage });
+      if (lang) params.append('lang', lang);
+      if (genero) params.append('genero', genero);
+      const data = await getJSON('/api/novedades?' + params.toString());
+      $('novedades-meta').textContent = fmtNum(data.total) + ' libros · Página ' + page + ' de ' + data.total_paginas;
+      list.innerHTML = '';
+      if (!data.libros.length) { list.appendChild(el('div', 'book-list-empty', 'No hay novedades con esos filtros.')); return; }
+      for (const l of data.libros) list.appendChild(buildBookCard(Object.assign({ source: 'epublibre' }, l)));
+      renderPaginationBar(pag, page, data.total_paginas, loadNovedades);
+    } catch (e) {
+      list.innerHTML = '';
+      list.appendChild(el('div', 'book-list-empty error-cell', 'Error cargando novedades: ' + e.message));
+    }
+  }
+
+  async function loadGenerosCatalogo(page) {
+    state.generosPage = page;
+    syncUrl();
+    const genero = $('gen-select').value || $('gen-select').dataset.pending || '';
+    const idioma = $('gen-lang').value;
+    const ordenar = $('gen-ordenar').value;
+    const orden = (ordenar === 'rating' || ordenar === 'year') ? 'desc' : 'asc';
+    const list = $('generos-list');
+    const pag = $('generos-pagination');
+    list.innerHTML = '<div class="book-list-empty"><span class="spinner"></span>Cargando libros…</div>';
+    pag.innerHTML = '';
+    try {
+      const params = new URLSearchParams({ pagina: page, por_pagina: 50, ordenar, orden });
+      if (genero) params.append('genero', genero);
+      if (idioma) params.append('idioma', idioma);
+      const data = await getJSON('/api/catalogo?' + params.toString());
+      $('generos-meta').textContent = (genero ? genero + ' · ' : '') + fmtNum(data.total) + ' libros · Página ' + page + ' de ' + data.total_paginas;
+      list.innerHTML = '';
+      if (!data.libros.length) { list.appendChild(el('div', 'book-list-empty', 'No hay libros para estos filtros.')); return; }
+      for (const l of data.libros) list.appendChild(buildBookCard(Object.assign({ source: 'epublibre' }, l)));
+      renderPaginationBar(pag, page, data.total_paginas, loadGenerosCatalogo);
+    } catch (e) {
+      list.innerHTML = '';
+      list.appendChild(el('div', 'book-list-empty error-cell', 'Error cargando géneros: ' + e.message));
+    }
+  }
+
+  /* ─── Downloads ─── */
+  async function startDownload(book, btn) {
+    const original = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Eligiendo carpeta…';
+    let outputDir = '';
+    try {
+      const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+      if (picked && picked.cancelled) { btn.disabled = false; btn.textContent = original; return; }
+      if (picked && picked.path) outputDir = picked.path;
+    } catch (err) {
+      alert('No se pudo abrir el selector de carpetas: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = original;
+      return;
+    }
+    btn.textContent = 'Enviando…';
+    try {
+      await getJSON('/api/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: (book.source || book._sourceKey || 'epublibre'),
+          source_id: String(book.source_id || book.download_hash || ''),
+          title: book.title || '',
+          author: book.author || '',
+          download_hash: String(book.download_hash || book.source_id || ''),
+          magnet: book.magnet || '',
+          extension: book.extension || 'epub',
+          output_dir: outputDir,
+        }),
+      });
+      btn.textContent = 'En cola ✓';
+      refreshJobs();
+      setTimeout(() => { btn.disabled = false; btn.textContent = original; }, 2000);
+    } catch (err) {
+      alert('Error al iniciar descarga: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = original;
+    }
+  }
+
+  async function refreshJobs() {
+    try {
+      const data = await getJSON('/api/downloads');
+      state.jobs = Array.isArray(data) ? data : [];
+      renderDownloads();
+    } catch (e) {}
+  }
+
+  function renderDownloads() {
+    const jobs = state.jobs.slice().sort((a, b) => (b.started_at || 0) - (a.started_at || 0));
+    const active = jobs.filter(j => j.status === 'queued' || j.status === 'running').length;
+    const done = jobs.filter(j => j.status === 'done').length;
+    const err = jobs.filter(j => j.status === 'error').length;
+
+    const badge = $('badge-descargas');
+    badge.textContent = String(active > 0 ? active : jobs.length);
+    badge.classList.toggle('red', active > 0);
+    $('stat-descargas').textContent = String(jobs.length);
+    $('downloads-meta').textContent = jobs.length + ' descarga' + (jobs.length === 1 ? '' : 's') +
+      ' · ' + active + ' activa' + (active === 1 ? '' : 's') +
+      ' · ' + done + ' completada' + (done === 1 ? '' : 's') +
+      (err ? ' · ' + err + ' con error' : '');
+
+    const tbody = $('downloads-body');
+    tbody.innerHTML = '';
+    if (!jobs.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="empty-cell">Aún no hay descargas en esta sesión.</td></tr>';
+      renderDownloadDock(jobs);
+      return;
+    }
+    for (const job of jobs) {
+      const tr = document.createElement('tr');
+      const tdBook = document.createElement('td');
+      tdBook.appendChild(el('div', 'book-title-main', job.title || '(sin título)'));
+      if (job.author) tdBook.appendChild(el('div', 'book-sub', job.author));
+      tr.appendChild(tdBook);
+
+      const tdSrc = document.createElement('td');
+      tdSrc.appendChild(sourceBadge(job.source));
+      tr.appendChild(tdSrc);
+
+      const tdSt = document.createElement('td');
+      tdSt.appendChild(statusPill(job.status));
+      tr.appendChild(tdSt);
+
+      const tdDetail = document.createElement('td');
+      if (job.status === 'done' && job.output_path) {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:space-between;';
+        const p = el('div', 'mono-detail', job.output_path);
+        p.style.flex = '1';
+        p.title = job.output_path;
+        row.appendChild(p);
+        const openBtn = el('button', 'btn-secondary', 'Abrir carpeta');
+        openBtn.style.cssText = 'padding:4px 10px;font-size:11px;flex-shrink:0;';
+        openBtn.addEventListener('click', async () => {
+          try {
+            await getJSON('/api/open-folder', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ path: job.output_path }),
+            });
+          } catch (e) { alert('No se pudo abrir la carpeta: ' + e.message); }
+        });
+        row.appendChild(openBtn);
+        tdDetail.appendChild(row);
+      } else if (job.status === 'error') {
+        tdDetail.appendChild(el('div', 'error-detail', job.error || 'Error desconocido'));
+      } else if (job.status === 'cancelled') {
+        tdDetail.appendChild(el('div', 'mono-detail', 'Descarga cancelada'));
+      } else {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex;align-items:center;gap:10px;justify-content:space-between;';
+        if (job.status === 'running') {
+          const pct = Math.max(0, Math.min(100, Number(job.progress || 0)));
+          const wrap = el('div', 'dl-progress-wrap');
+          wrap.style.flex = '1';
+          const bar = el('div', 'dl-progress');
+          const fill = el('div', 'dl-progress-fill');
+          fill.style.width = pct + '%';
+          bar.appendChild(fill);
+          wrap.appendChild(bar);
+          const parts = [pct + '%'];
+          if (job.speed) parts.push(job.speed + '/s');
+          if (job.eta) parts.push('ETA ' + job.eta);
+          wrap.appendChild(el('div', 'dl-progress-text', parts.join(' · ')));
+          row.appendChild(wrap);
+        } else {
+          row.appendChild(document.createTextNode('En espera…'));
+        }
+        const cancelBtn = el('button', 'btn-secondary', 'Cancelar');
+        cancelBtn.style.cssText = 'padding:4px 10px;font-size:11px;flex-shrink:0;';
+        cancelBtn.addEventListener('click', async () => {
+          cancelBtn.disabled = true;
+          try {
+            await getJSON('/api/download/' + encodeURIComponent(job.id) + '/cancel', { method: 'POST' });
+            refreshJobs();
+          } catch (e) { cancelBtn.disabled = false; }
+        });
+        row.appendChild(cancelBtn);
+        tdDetail.appendChild(row);
+      }
+      tr.appendChild(tdDetail);
+      tbody.appendChild(tr);
+    }
+    renderDownloadDock(jobs);
+  }
+
+  function renderDownloadDock(jobs) {
+    const dock = $('dl-dock');
+    const list = $('dl-dock-list');
+    const dot = $('dl-dock-dot');
+    const label = $('dl-dock-label');
+
+    // Si aparece una descarga nueva, volver a mostrar el mini modal
+    for (const j of jobs) {
+      if (!state.dockKnownIds.has(j.id)) {
+        state.dockKnownIds.add(j.id);
+        state.dockDismissed = false;
+      }
+    }
+
+    if (!jobs.length || state.dockDismissed) {
+      dock.classList.remove('visible');
+      return;
+    }
+    dock.classList.add('visible');
+
+    const active = jobs.filter(j => j.status === 'queued' || j.status === 'running').length;
+    const done = jobs.filter(j => j.status === 'done').length;
+    if (active > 0) {
+      label.textContent = `Descargando (${active})`;
+      dot.style.background = 'var(--accent)';
+      dot.style.animation = 'pulseDot 1.3s ease-in-out infinite';
+    } else if (done > 0) {
+      label.textContent = `${done} descarga${done === 1 ? '' : 's'} lista${done === 1 ? '' : 's'}`;
+      dot.style.background = 'var(--green)';
+      dot.style.animation = 'none';
+    } else {
+      label.textContent = `Descargas (${jobs.length})`;
+      dot.style.background = 'var(--muted)';
+      dot.style.animation = 'none';
+    }
+
+    list.innerHTML = '';
+    for (const job of jobs) {
+      const item = el('div', 'dl-dock-item');
+      const row = el('div', 'dl-dock-row');
+      const name = el('div', 'dl-dock-name', job.title || '(sin título)');
+      name.title = (job.title || '') + (job.author ? ' — ' + job.author : '');
+      row.appendChild(name);
+
+      if (job.status === 'done' && job.output_path) {
+        const openBtn = el('button', 'dl-dock-mini-btn', 'Abrir');
+        openBtn.addEventListener('click', async () => {
+          try {
+            await getJSON('/api/open-folder', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ path: job.output_path }),
+            });
+          } catch (e) {}
+        });
+        row.appendChild(openBtn);
+      } else if (job.status === 'running' || job.status === 'queued') {
+        const xBtn = el('button', 'dl-dock-mini-btn', '×');
+        xBtn.title = 'Cancelar descarga';
+        xBtn.addEventListener('click', async () => {
+          xBtn.disabled = true;
+          try {
+            await getJSON('/api/download/' + encodeURIComponent(job.id) + '/cancel', { method: 'POST' });
+            refreshJobs();
+          } catch (e) { xBtn.disabled = false; }
+        });
+        row.appendChild(xBtn);
+      }
+      item.appendChild(row);
+
+      if (job.status === 'running') {
+        const pct = Math.max(0, Math.min(100, Number(job.progress || 0)));
+        const bar = el('div', 'dl-progress');
+        const fill = el('div', 'dl-progress-fill');
+        fill.style.width = pct + '%';
+        bar.appendChild(fill);
+        item.appendChild(bar);
+        const parts = [`${pct}%`];
+        if (job.speed) parts.push(`${job.speed}/s`);
+        if (job.eta) parts.push(`ETA ${job.eta}`);
+        item.appendChild(el('div', 'dl-dock-meta', parts.join(' · ')));
+      } else if (job.status === 'done') {
+        item.appendChild(el('div', 'dl-dock-meta done', '✓ Completada'));
+      } else if (job.status === 'error') {
+        const meta = el('div', 'dl-dock-meta error', 'Error: ' + (job.error || 'falló'));
+        meta.title = job.error || '';
+        item.appendChild(meta);
+      } else if (job.status === 'cancelled') {
+        item.appendChild(el('div', 'dl-dock-meta', 'Cancelada'));
+      } else {
+        item.appendChild(el('div', 'dl-dock-meta', 'En cola…'));
+      }
+      list.appendChild(item);
+    }
+  }
+
+  async function clearCompletedDownloads() {
+    try {
+      const data = await getJSON('/api/downloads/clear', { method: 'POST' });
+      state.jobs = Array.isArray(data.jobs) ? data.jobs : [];
+    } catch (e) {}
+    renderDownloads();
+  }
+
+  /* ─── Catalog update ─── */
+  function showUpdateModal(msg, done, isError) {
+    const m = $('update-modal');
+    m.classList.remove('closing');
+    m.classList.add('open');
+    const spinner = $('update-modal-spinner');
+    const okBtn = $('update-modal-ok');
+    const msgEl = $('update-modal-msg');
+    msgEl.textContent = msg || '';
+    msgEl.style.color = isError ? 'var(--red)' : (done ? 'var(--green)' : 'var(--text-2)');
+    spinner.style.display = done ? 'none' : 'inline-block';
+    okBtn.style.display = done ? 'inline-block' : 'none';
+  }
+
+  async function startCatalogUpdate() {
+    const btn = $('btn-update-db');
+    btn.disabled = true;
+    btn.textContent = 'Actualizando…';
+    showUpdateModal('Consultando catálogo remoto…', false, false);
+    try {
+      await getJSON('/api/update', { method: 'POST' });
+      const poll = setInterval(async () => {
+        try {
+          const st = await getJSON('/api/update/status');
+          if (st.message) {
+            btn.title = st.message;
+            showUpdateModal(st.message, !st.running, Boolean(st.error));
+          }
+          if (!st.running) {
+            clearInterval(poll);
+            btn.disabled = false;
+            btn.textContent = st.error ? '↻ Error' : '↻ Actualizar';
+            if (!st.message) showUpdateModal('Actualización finalizada.', true, Boolean(st.error));
+            refreshStats();
+            state.generosLoaded = false;
+            loadGenerosOptions();
+          }
+        } catch (e) {
+          clearInterval(poll);
+          btn.disabled = false;
+          btn.textContent = '↻ Actualizar';
+          showUpdateModal('Error consultando estado: ' + e.message, true, true);
+        }
+      }, 1000);
+    } catch (e) {
+      showUpdateModal('No se pudo iniciar la actualización: ' + e.message, true, true);
+      btn.disabled = false;
+      btn.textContent = '↻ Actualizar';
+    }
+  }
+
+  async function downloadSelectedBatch() {
+    if (!state.selectedBooks.size) return;
+    const btn = $('batch-download');
+    const orig = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = 'Eligiendo carpeta…';
+    let outputDir = '';
+    try {
+      const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+      if (picked && picked.cancelled) {
+        btn.disabled = false;
+        btn.textContent = orig;
+        return;
+      }
+      if (picked && picked.path) outputDir = picked.path;
+    } catch (err) {
+      alert('No se pudo abrir el selector de carpetas: ' + err.message);
+      btn.disabled = false;
+      btn.textContent = orig;
+      return;
+    }
+
+    const items = Array.from(state.selectedBooks.values());
+    btn.textContent = `Enviando ${items.length}…`;
+    await Promise.all(items.map(book =>
+      getJSON('/api/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          source: (book.source || book._sourceKey || 'epublibre'),
+          source_id: String(book.source_id || book.download_hash || ''),
+          title: book.title || '',
+          author: book.author || '',
+          download_hash: String(book.download_hash || book.source_id || ''),
+          magnet: book.magnet || '',
+          extension: book.extension || 'epub',
+          output_dir: outputDir,
+        }),
+      }).catch(() => {})
+    ));
+    state.selectedBooks.clear();
+    document.querySelectorAll('.book-select-cb').forEach(cb => { cb.checked = false; });
+    document.querySelectorAll('.book-card-row.selected').forEach(r => r.classList.remove('selected'));
+    updateBatchBar();
+    btn.disabled = false;
+    btn.textContent = orig;
+    refreshJobs();
+  }
+
+  /* ─── Events & init ─── */
+  function bindEvents() {
+    $('batch-clear').addEventListener('click', () => {
+      state.selectedBooks.clear();
+      document.querySelectorAll('.book-select-cb').forEach(cb => { cb.checked = false; });
+      document.querySelectorAll('.book-card-row.selected').forEach(r => r.classList.remove('selected'));
+      updateBatchBar();
+    });
+    $('batch-download').addEventListener('click', downloadSelectedBatch);
+    $('btn-update-db').addEventListener('click', startCatalogUpdate);
+    $('theme-toggle').addEventListener('click', toggleTheme);
+    $('brand-home').addEventListener('click', goHome);
+    $('search-btn').addEventListener('click', doSearch);
+    $('query').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+    $('btn-clear-downloads').addEventListener('click', clearCompletedDownloads);
+
+    document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
+    document.querySelectorAll('.chip-btn').forEach(b => b.addEventListener('click', () => {
+      $('query').value = b.dataset.q;
+      doSearch();
+    }));
+    document.querySelectorAll('.home-stat').forEach(b => b.addEventListener('click', () => showTab(b.dataset.go)));
+
+    for (const id of ['lang', 'search-sort', 'search-ext', 'search-content', 'search-access', 'search-source']) {
+      $(id).addEventListener('change', () => { if ($('query').value.trim()) doSearch(); });
+    }
+    ['novedades-genero', 'novedades-lang', 'novedades-per-page'].forEach(id => $(id).addEventListener('change', () => loadNovedades(1)));
+    ['gen-select', 'gen-lang', 'gen-ordenar'].forEach(id => $(id).addEventListener('change', () => loadGenerosCatalogo(1)));
+
+    $('img-modal-close').addEventListener('click', () => closeModal('img-modal'));
+    $('img-modal').addEventListener('click', e => { if (e.target === $('img-modal')) closeModal('img-modal'); });
+    $('dl-dock-title').addEventListener('click', () => showTab('descargas'));
+    $('dl-dock-min').addEventListener('click', () => {
+      const dock = $('dl-dock');
+      dock.classList.toggle('minimized');
+      $('dl-dock-min').textContent = dock.classList.contains('minimized') ? '▢' : '—';
+    });
+    $('dl-dock-close').addEventListener('click', () => {
+      state.dockDismissed = true;
+      $('dl-dock').classList.remove('visible');
+    });
+    $('book-modal-close').addEventListener('click', () => closeModal('book-modal'));
+    $('book-modal').addEventListener('click', e => { if (e.target === $('book-modal')) closeModal('book-modal'); });
+    $('update-modal-close').addEventListener('click', () => closeModal('update-modal'));
+    $('update-modal-ok').addEventListener('click', () => closeModal('update-modal'));
+    $('update-modal').addEventListener('click', e => { if (e.target === $('update-modal')) closeModal('update-modal'); });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') {
+        closeModal('img-modal');
+        closeModal('book-modal');
+        closeModal('update-modal');
+      }
+    });
+  }
+
+  function restoreFromUrl() {
+    const p = new URLSearchParams(location.search);
+    const tab = p.get('tab') || 'buscar';
+    const page = Math.max(1, parseInt(p.get('page') || '1', 10) || 1);
+    if (tab === 'novedades') {
+      if (p.get('lang')) $('novedades-lang').value = p.get('lang');
+      if (p.get('genero')) $('novedades-genero').dataset.pending = p.get('genero');
+      showTab('novedades', { page });
+    } else if (tab === 'generos') {
+      if (p.get('genero')) $('gen-select').dataset.pending = p.get('genero');
+      if (p.get('lang')) $('gen-lang').value = p.get('lang');
+      if (p.get('sort')) $('gen-ordenar').value = p.get('sort');
+      showTab('generos', { page });
+    } else if (tab === 'descargas') {
+      showTab('descargas');
+    } else if (p.get('q')) {
+      $('query').value = p.get('q');
+      if (p.get('lang')) $('lang').value = p.get('lang');
+      if (p.get('sort')) $('search-sort').value = p.get('sort');
+      if (p.get('ext')) $('search-ext').value = p.get('ext');
+      if (p.get('content')) $('search-content').dataset.pending = p.get('content');
+      if (p.get('access')) $('search-access').value = p.get('access');
+      if (p.get('source')) $('search-source').value = p.get('source');
+      doSearch();
+    }
+  }
+
+  function init() {
+    initTheme();
+    bindEvents();
+    refreshStats();
+    loadGenerosOptions();
+    refreshJobs();
+    checkVersion();
+    restoreFromUrl();
+    setInterval(refreshJobs, 1000);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+</script>
+</body>
+</html>

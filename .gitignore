@@ -1,0 +1,13 @@
+.env
+__pycache__/
+*.egg-info/
+dist/
+build/
+.venv/
+venv/
+catalogo_actualizado.csv
+*.db
+*.db-wal
+*.db-shm
+detalle_*.html
+*.log
