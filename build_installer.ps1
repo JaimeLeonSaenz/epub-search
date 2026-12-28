@@ -2,7 +2,7 @@
     [string]$Version = "",
     [switch]$Publish,
     [string]$Notes = "",
-    [switch]$Sign
+    [switch]$NoSign
 )
 
 $ErrorActionPreference = "Stop"
@@ -64,7 +64,7 @@ if (-not $iscc) {
 
 $setupPath = "$PSScriptRoot\dist\installer\epub-search-Setup.exe"
 
-if ($Sign) {
+if (-not $NoSign) {
     Write-Host "=== Firmando instalador con SignTool ===" -ForegroundColor Cyan
     $signTool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
         Where-Object { $_.FullName -match '\\x64\\' } |
