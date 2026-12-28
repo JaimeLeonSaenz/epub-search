@@ -1032,10 +1032,16 @@
       <div class="modal-title" id="release-modal-title" style="margin-bottom:4px;">Nueva actualización</div>
       <div class="modal-author" id="release-modal-sub" style="margin-bottom:14px;"></div>
       <div class="modal-synopsis-label">Novedades</div>
-      <div id="release-modal-notes" style="font-size:13px;line-height:1.6;color:var(--text-2);white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;max-height:240px;overflow-y:auto;margin-bottom:18px;"></div>
+      <div id="release-modal-notes" style="font-size:13px;line-height:1.6;color:var(--text-2);white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;max-height:240px;overflow-y:auto;margin-bottom:16px;"></div>
+      <div id="release-progress-wrap" style="display:none;margin-bottom:16px;">
+        <div class="dl-progress" style="height:8px;margin-bottom:6px;">
+          <div class="dl-progress-fill" id="release-progress-fill" style="width:0%;"></div>
+        </div>
+        <div class="dl-progress-text" id="release-progress-text">Preparando descarga…</div>
+      </div>
       <div class="modal-actions">
         <button class="btn-secondary" id="release-modal-later">Más tarde</button>
-        <a class="btn-primary" id="release-modal-dl" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;height:40px;padding:0 18px;border-radius:9px;">⬇ Descargar actualización</a>
+        <button class="btn-primary" id="release-modal-dl" style="display:none;height:40px;padding:0 18px;border-radius:9px;">⬇ Actualizar ahora</button>
       </div>
     </div>
   </div>
@@ -1508,9 +1514,12 @@
     renderReleaseNotes(notesEl, v.release_notes);
 
     const dl = $('release-modal-dl');
+    $('release-progress-wrap').style.display = 'none';
+    dl.disabled = false;
     if (isUpdate && v.download_url) {
-      dl.href = v.download_url;
-      dl.style.display = 'inline-flex';
+      dl.textContent = '⬇ Actualizar ahora';
+      dl.dataset.url = v.download_url;
+      dl.style.display = 'inline-block';
       $('release-modal-later').textContent = 'Más tarde';
     } else {
       dl.style.display = 'none';
@@ -1959,6 +1968,50 @@
     refreshJobs();
   }
 
+  async function startInAppUpdate() {
+    const btn = $('release-modal-dl');
+    const progWrap = $('release-progress-wrap');
+    const progFill = $('release-progress-fill');
+    const progText = $('release-progress-text');
+    btn.disabled = true;
+    btn.textContent = 'Descargando…';
+    progWrap.style.display = 'block';
+    progFill.style.width = '0%';
+    progText.textContent = 'Iniciando descarga desde GitHub…';
+
+    try {
+      await getJSON('/api/app/update', { method: 'POST' });
+      const poll = setInterval(async () => {
+        try {
+          const st = await getJSON('/api/app/update/status');
+          progFill.style.width = Math.max(0, Math.min(100, Number(st.progress || 0))) + '%';
+          progText.textContent = st.message || '';
+          if (st.error) {
+            clearInterval(poll);
+            btn.disabled = false;
+            btn.textContent = 'Reintentar';
+            return;
+          }
+          if (st.ready) {
+            clearInterval(poll);
+            btn.textContent = 'Instalando…';
+            progText.textContent = 'Instalando actualización y reiniciando la app…';
+            await getJSON('/api/app/update/install', { method: 'POST' });
+          }
+        } catch (e) {
+          clearInterval(poll);
+          btn.disabled = false;
+          btn.textContent = 'Reintentar';
+          progText.textContent = 'Error: ' + e.message;
+        }
+      }, 400);
+    } catch (e) {
+      btn.disabled = false;
+      btn.textContent = '⬇ Actualizar ahora';
+      progText.textContent = 'No se pudo iniciar: ' + e.message;
+    }
+  }
+
   /* ─── Events & init ─── */
   function bindEvents() {
     $('batch-clear').addEventListener('click', () => {
@@ -2005,6 +2058,7 @@
     $('update-modal-close').addEventListener('click', () => closeModal('update-modal'));
     $('update-modal-ok').addEventListener('click', () => closeModal('update-modal'));
     $('update-modal').addEventListener('click', e => { if (e.target === $('update-modal')) closeModal('update-modal'); });
+    $('release-modal-dl').addEventListener('click', startInAppUpdate);
     $('release-modal-close').addEventListener('click', () => closeModal('release-modal'));
     $('release-modal-later').addEventListener('click', () => {
       const title = $('release-modal-title').textContent || '';

@@ -1,7 +1,8 @@
 ﻿param(
     [string]$Version = "",
     [switch]$Publish,
-    [string]$Notes = ""
+    [string]$Notes = "",
+    [switch]$Sign
 )
 
 $ErrorActionPreference = "Stop"
@@ -62,6 +63,33 @@ if (-not $iscc) {
 & $iscc installer.iss
 
 $setupPath = "$PSScriptRoot\dist\installer\epub-search-Setup.exe"
+
+if ($Sign) {
+    Write-Host "=== Firmando instalador con SignTool ===" -ForegroundColor Cyan
+    $signTool = Get-ChildItem -Path "C:\Program Files (x86)\Windows Kits\10\bin" -Filter "signtool.exe" -Recurse -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match '\\x64\\' } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+    if (-not $signTool) {
+        Write-Host "AVISO: No se encontró signtool.exe (Windows SDK). Continuando sin firmar." -ForegroundColor Yellow
+    } else {
+        $cert = Get-ChildItem Cert:\CurrentUser\My |
+            Where-Object { ($_.Subject -match 'Jaime Le' -or $_.Subject -match $env:USERNAME) -and $_.HasPrivateKey } |
+            Sort-Object NotAfter -Descending |
+            Select-Object -First 1
+        if (-not $cert) {
+            $cert = New-SelfSignedCertificate -Subject "CN=Jaime León" -Type CodeSigningCert -CertStoreLocation "Cert:\CurrentUser\My"
+            Write-Host "✓ Certificado autofirmado creado para CN=Jaime León" -ForegroundColor Green
+        }
+        & $signTool sign /sha1 $cert.Thumbprint /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $setupPath
+        if ($LASTEXITCODE -eq 0) {
+            Write-Host "✓ Instalador firmado correctamente ($($cert.Subject))" -ForegroundColor Green
+        } else {
+            Write-Host "AVISO: Falló la firma con SignTool (código $LASTEXITCODE)." -ForegroundColor Yellow
+        }
+    }
+}
+
 $hash = (Get-FileHash $setupPath -Algorithm SHA256).Hash
 
 Write-Host ""

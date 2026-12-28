@@ -29,7 +29,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.2"
+APP_VERSION = "0.5.3"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -37,6 +37,16 @@ app = FastAPI(title="epub-search", version=APP_VERSION)
 
 _notify_cb = None
 _show_window_cb = None
+_quit_cb = None
+_app_update_state: dict = {
+    "running": False,
+    "progress": 0,
+    "message": "",
+    "error": None,
+    "installer_path": "",
+    "ready": False,
+}
+_app_update_lock = threading.Lock()
 
 
 def set_notify_callback(cb) -> None:
@@ -49,6 +59,12 @@ def set_show_window_callback(cb) -> None:
     """Registra una función () para traer la ventana al frente (instancia única)."""
     global _show_window_cb
     _show_window_cb = cb
+
+
+def set_quit_callback(cb) -> None:
+    """Registra una función () para cerrar limpiamente la app (ej. al actualizar)."""
+    global _quit_cb
+    _quit_cb = cb
 
 
 @app.post("/api/window/show")
@@ -1059,6 +1075,111 @@ def api_version():
         "release_title": release_title,
         "release_notes": release_notes,
     }
+
+
+def _download_app_update(download_url: str, target_path: Path):
+    try:
+        with _app_update_lock:
+            _app_update_state.update(
+                running=True, progress=0, message="Conectando con GitHub Releases…",
+                error=None, installer_path="", ready=False,
+            )
+        with httpx.Client(follow_redirects=True, timeout=180.0) as client:
+            with client.stream(
+                "GET", download_url, headers={"User-Agent": f"epub-search/{APP_VERSION}"}
+            ) as r:
+                r.raise_for_status()
+                total = int(r.headers.get("content-length") or 0)
+                received = 0
+                last_report = 0.0
+                with target_path.open("wb") as f:
+                    for chunk in r.iter_bytes(chunk_size=131072):
+                        f.write(chunk)
+                        received += len(chunk)
+                        now = time.monotonic()
+                        if now - last_report >= 0.2 or (total and received >= total):
+                            last_report = now
+                            pct = min(100, int(received * 100 / total)) if total > 0 else 0
+                            mb_done = received / (1024 * 1024)
+                            mb_tot = total / (1024 * 1024) if total > 0 else 0
+                            msg = (
+                                f"Descargando actualización… {mb_done:.1f} / {mb_tot:.1f} MB"
+                                if total > 0 else f"Descargando actualización… {mb_done:.1f} MB"
+                            )
+                            with _app_update_lock:
+                                _app_update_state.update(progress=pct, message=msg)
+
+        with _app_update_lock:
+            _app_update_state.update(
+                running=False,
+                progress=100,
+                message="Actualización descargada y lista para instalar.",
+                installer_path=str(target_path),
+                ready=True,
+                error=None,
+            )
+    except Exception as e:
+        try:
+            target_path.unlink(missing_ok=True)
+        except Exception:
+            pass
+        msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
+        with _app_update_lock:
+            _app_update_state.update(
+                running=False, message=f"Error descargando actualización: {msg}", error=msg, ready=False
+            )
+
+
+@app.post("/api/app/update")
+def api_app_update_start():
+    """Descarga el instalador de la última Release en segundo plano."""
+    with _app_update_lock:
+        if _app_update_state["running"]:
+            return dict(_app_update_state)
+    ver = api_version()
+    if not ver.get("update_available") or not ver.get("download_url"):
+        raise HTTPException(400, "No hay ninguna actualización disponible")
+    import tempfile
+    target = Path(tempfile.gettempdir()) / f"epub-search-Setup-{ver['latest']}.exe"
+    threading.Thread(
+        target=_download_app_update, args=(ver["download_url"], target), daemon=True
+    ).start()
+    return {"running": True, "progress": 0, "message": "Iniciando descarga…", "ready": False, "error": None}
+
+
+@app.get("/api/app/update/status")
+def api_app_update_status():
+    with _app_update_lock:
+        return dict(_app_update_state)
+
+
+@app.post("/api/app/update/install")
+def api_app_update_install():
+    """Ejecuta el instalador descargado y cierra la app actual para actualizar."""
+    with _app_update_lock:
+        installer = _app_update_state.get("installer_path") or ""
+    p = Path(installer)
+    if not installer or not p.exists():
+        raise HTTPException(400, "El instalador aún no está descargado")
+
+    def _launch_and_exit():
+        time.sleep(0.5)
+        try:
+            subprocess.Popen(
+                [str(p), "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                close_fds=True,
+            )
+        except Exception:
+            pass
+        time.sleep(0.4)
+        if _quit_cb is not None:
+            try:
+                _quit_cb()
+            except Exception:
+                pass
+
+    threading.Thread(target=_launch_and_exit, daemon=True).start()
+    return {"ok": True}
 
 
 # ─── Stats ─────────────────────────────────────────────────────────────

@@ -127,7 +127,9 @@ def main() -> None:
 
     import uvicorn
     from epub_search.config import CACHE_DIR
-    from epub_search.webapp import app, set_notify_callback, set_show_window_callback
+    from epub_search.webapp import (
+        app, set_notify_callback, set_quit_callback, set_show_window_callback
+    )
 
     port_file = CACHE_DIR / "instance.port"
     try:
@@ -226,6 +228,7 @@ def main() -> None:
 
             set_notify_callback(_notify_user)
             set_show_window_callback(_show_window)
+            set_quit_callback(_quit_app)
             window.events.closing += _on_closing
 
             tray_thread = threading.Thread(target=tray.run, daemon=True)
