@@ -29,7 +29,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.4"
+APP_VERSION = "0.5.5"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -1166,7 +1166,13 @@ def api_app_update_install():
         time.sleep(0.5)
         try:
             subprocess.Popen(
-                [str(p), "/SILENT", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"],
+                [
+                    str(p),
+                    "/SILENT",
+                    "/CLOSEAPPLICATIONS",
+                    "/FORCECLOSEAPPLICATIONS",
+                    "/relaunch=1",
+                ],
                 close_fds=True,
             )
         except Exception:
