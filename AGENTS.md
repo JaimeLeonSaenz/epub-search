@@ -26,6 +26,8 @@
 8. **Modales y z-index:** `#img-modal` debe tener `z-index: 300` (superior a `#book-modal` en `200`) para que la portada ampliada desde la sinopsis siempre quede al frente.
 9. **Typer `@app.callback`:** `raise typer.Exit(0)` debe ir **dentro** de `if ctx.invoked_subcommand is None:`; si va fuera, ningún subcomando se ejecuta.
 10. **Actualización de catálogo en la web:** botón `↻ Actualizar` conectado a `POST /api/update` y `GET /api/update/status` (con modal de progreso `#update-modal`), más `GET /api/version` para avisos de nueva versión de la app.
+11. **Reinicio automático en Inno Setup (`/SILENT`):** `skipifsilent` en `[Run]` impide que la app se vuelva a abrir tras actualizarse in-app. Usar una segunda entrada `[Run]` con `Check: ShouldRelaunch` (`ExpandConstant('{param:relaunch|0}') = '1'`) y pasar `/SILENT /CLOSEAPPLICATIONS /FORCECLOSEAPPLICATIONS /relaunch=1` desde `/api/app/update/install`.
+12. **Puerto libre instantáneo y firma por defecto:** en `launcher.py`, usar `socket.bind(("127.0.0.1", port))` en lugar de `connect_ex()` (`~0.7 ms` vs `~1–2 s` en Windows) y `CreateMutexW` + `POST /api/window/show` para instancia única. `build_installer.ps1` firma automáticamente por defecto con `signtool.exe` (`CN=Jaime León`, flag `-NoSign` para omitir).
 
 ## Puntos clave para documentar en el portafolio
 - **Problema:** buscar y descargar libros entre múltiples fuentes requería saltar entre webs con Cloudflare/caídas, usar clientes BitTorrent externos y renombrar archivos manualmente.
