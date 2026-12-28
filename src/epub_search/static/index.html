@@ -371,6 +371,25 @@
   }
   .modal-backdrop.open { display: flex; }
   #img-modal { z-index: 300; }
+  #release-modal-notes,
+  .dl-dock-list,
+  .modal-card {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  #release-modal-notes::-webkit-scrollbar,
+  .dl-dock-list::-webkit-scrollbar,
+  .modal-card::-webkit-scrollbar { display: none; }
+  .rn-h { font-size: 13.5px; font-weight: 800; color: var(--text); margin: 10px 0 4px; }
+  .rn-h:first-child { margin-top: 0; }
+  .rn-ul { margin: 4px 0 8px 18px; }
+  .rn-ul li { margin: 2px 0; }
+  .rn-code {
+    font-family: var(--mono); font-size: 11.5px;
+    background: var(--surface); border: 1px solid var(--border);
+    padding: 1px 5px; border-radius: 4px; word-break: break-all;
+  }
+  .rn-p { margin: 4px 0; }
   .modal-img-wrap { position: relative; max-width: 90vw; max-height: 90vh; display: flex; flex-direction: column; align-items: center; gap: 10px; }
   .modal-img-wrap img { max-width: 82vw; max-height: 82vh; border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
   .modal-img-caption { font-size: 13px; font-weight: 600; color: #f8fafc; text-align: center; }
@@ -1006,6 +1025,21 @@
     <button class="btn-primary" id="batch-download">⬇ Descargar seleccionados</button>
   </div>
 
+  <!-- Modal de nueva versión / novedades -->
+  <div class="modal-backdrop" id="release-modal">
+    <div class="modal-card" style="max-width:520px;">
+      <button class="modal-close" id="release-modal-close" title="Cerrar">×</button>
+      <div class="modal-title" id="release-modal-title" style="margin-bottom:4px;">Nueva actualización</div>
+      <div class="modal-author" id="release-modal-sub" style="margin-bottom:14px;"></div>
+      <div class="modal-synopsis-label">Novedades</div>
+      <div id="release-modal-notes" style="font-size:13px;line-height:1.6;color:var(--text-2);white-space:pre-wrap;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;max-height:240px;overflow-y:auto;margin-bottom:18px;"></div>
+      <div class="modal-actions">
+        <button class="btn-secondary" id="release-modal-later">Más tarde</button>
+        <a class="btn-primary" id="release-modal-dl" href="#" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;height:40px;padding:0 18px;border-radius:9px;">⬇ Descargar actualización</a>
+      </div>
+    </div>
+  </div>
+
 <script>
 (function () {
   const $ = id => document.getElementById(id);
@@ -1419,6 +1453,74 @@
     } catch (e) {}
   }
 
+  function renderReleaseNotes(container, raw) {
+    container.innerHTML = '';
+    const text = (raw || '').trim();
+    if (!text) {
+      container.textContent = 'Sin notas de versión adicionales.';
+      return;
+    }
+    const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const inline = s => esc(s)
+      .replace(/`([^`]+)`/g, '<code class="rn-code">$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+
+    let ul = null;
+    for (const rawLine of text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      if (!line) { ul = null; continue; }
+      const hm = line.match(/^#{1,4}\s+(.+)$/);
+      if (hm) {
+        ul = null;
+        const h = document.createElement('div');
+        h.className = 'rn-h';
+        h.innerHTML = inline(hm[1]);
+        container.appendChild(h);
+      } else if (/^[-*]\s+/.test(line)) {
+        if (!ul) {
+          ul = document.createElement('ul');
+          ul.className = 'rn-ul';
+          container.appendChild(ul);
+        }
+        const li = document.createElement('li');
+        li.innerHTML = inline(line.replace(/^[-*]\s+/, ''));
+        ul.appendChild(li);
+      } else {
+        ul = null;
+        const p = document.createElement('p');
+        p.className = 'rn-p';
+        p.innerHTML = inline(line);
+        container.appendChild(p);
+      }
+    }
+  }
+
+  function showReleaseModal(v) {
+    const isUpdate = Boolean(v.update_available);
+    $('release-modal-title').textContent = isUpdate
+      ? `Nueva versión disponible: v${v.latest}`
+      : `¡Actualizado a v${v.current}!`;
+    $('release-modal-sub').textContent = isUpdate
+      ? (v.release_title || `Tienes v${v.current} instalada`)
+      : (v.release_title || 'Estos son los últimos cambios');
+    const notesEl = $('release-modal-notes');
+    notesEl.style.whiteSpace = 'normal';
+    renderReleaseNotes(notesEl, v.release_notes);
+
+    const dl = $('release-modal-dl');
+    if (isUpdate && v.download_url) {
+      dl.href = v.download_url;
+      dl.style.display = 'inline-flex';
+      $('release-modal-later').textContent = 'Más tarde';
+    } else {
+      dl.style.display = 'none';
+      $('release-modal-later').textContent = 'Entendido';
+    }
+    const m = $('release-modal');
+    m.classList.remove('closing');
+    m.classList.add('open');
+  }
+
   async function checkVersion() {
     try {
       const v = await getJSON('/api/version');
@@ -1436,6 +1538,16 @@
           b.appendChild(a);
         }
         b.style.display = 'block';
+        const dismissed = localStorage.getItem('epub-search-dismissed-update');
+        if (dismissed !== v.latest) {
+          showReleaseModal(v);
+        }
+      } else {
+        const lastSeen = localStorage.getItem('epub-search-last-version');
+        if (lastSeen && lastSeen !== v.current && v.release_notes) {
+          showReleaseModal(v);
+        }
+        localStorage.setItem('epub-search-last-version', v.current);
       }
     } catch (e) {}
   }
@@ -1893,11 +2005,20 @@
     $('update-modal-close').addEventListener('click', () => closeModal('update-modal'));
     $('update-modal-ok').addEventListener('click', () => closeModal('update-modal'));
     $('update-modal').addEventListener('click', e => { if (e.target === $('update-modal')) closeModal('update-modal'); });
+    $('release-modal-close').addEventListener('click', () => closeModal('release-modal'));
+    $('release-modal-later').addEventListener('click', () => {
+      const title = $('release-modal-title').textContent || '';
+      const m = title.match(/v([0-9.]+)/);
+      if (m && title.includes('Nueva versión')) localStorage.setItem('epub-search-dismissed-update', m[1]);
+      closeModal('release-modal');
+    });
+    $('release-modal').addEventListener('click', e => { if (e.target === $('release-modal')) closeModal('release-modal'); });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape') {
         closeModal('img-modal');
         closeModal('book-modal');
         closeModal('update-modal');
+        closeModal('release-modal');
       }
     });
   }

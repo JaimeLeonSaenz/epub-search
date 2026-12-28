@@ -26,9 +26,8 @@ from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import HTMLResponse, RedirectResponse
 from pydantic import BaseModel
 
-from . import config_remota, db
-from .config import CACHE_DIR
-from .sources import epub_libre, libgen
+from . import db
+from .config import CACHE_DIR, DB_PATH
 
 APP_VERSION = "0.5.0"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
@@ -37,12 +36,29 @@ GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 app = FastAPI(title="epub-search", version=APP_VERSION)
 
 _notify_cb = None
+_show_window_cb = None
 
 
 def set_notify_callback(cb) -> None:
     """Registra una función (title, message) para notificaciones nativas (pystray)."""
     global _notify_cb
     _notify_cb = cb
+
+
+def set_show_window_callback(cb) -> None:
+    """Registra una función () para traer la ventana al frente (instancia única)."""
+    global _show_window_cb
+    _show_window_cb = cb
+
+
+@app.post("/api/window/show")
+def api_window_show():
+    if _show_window_cb is not None:
+        try:
+            _show_window_cb()
+        except Exception:
+            pass
+    return {"ok": True}
 
 
 def _notify(title: str, message: str) -> None:
@@ -69,7 +85,9 @@ _update_lock = threading.Lock()
 
 
 def _ensure_db_schema() -> None:
-    """Crea la tabla books y books_fts si la base es nueva (primer arranque)."""
+    """Crea la tabla books y books_fts solo si la base no existe o está vacía."""
+    if DB_PATH.exists() and DB_PATH.stat().st_size > 0:
+        return
     conn = db.connect()
     try:
         conn.executescript(db.SCHEMA)
@@ -276,6 +294,7 @@ def _search_libgen(
 ) -> list[dict]:
     if access == "magnet":
         return []
+    from .sources import libgen
     lg = libgen.LibgenClient()
     books = lg.search(q, limit=limit, lang=lang)
     items = [
@@ -812,6 +831,7 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
 
 
 def _dl_libgen(job_id: str, info: dict, out_dir: Path) -> Path:
+    from .sources import libgen
     lg = libgen.LibgenClient()
     work_dir = out_dir / f".epub_dl_{job_id}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -889,6 +909,8 @@ def api_downloads_clear():
 # ─── Actualización de catálogo y versión ───────────────────────────────
 
 def _run_catalog_update(force: bool = False):
+    from . import config_remota
+    from .sources import epub_libre
     default_zip_url = "https://www.dropbox.com/s/a9r4p7oyaftaz1b/csv_full_imgs.zip?dl=1"
     default_csv_name = "csv_full_imgs.csv"
     try:
@@ -998,6 +1020,8 @@ def api_version():
     """Devuelve la versión actual y comprueba actualizaciones (GitHub Releases o config_remota)."""
     latest = ""
     download_url = ""
+    release_title = ""
+    release_notes = ""
     if GITHUB_REPO:
         try:
             r = httpx.get(
@@ -1008,6 +1032,8 @@ def api_version():
             if r.status_code == 200:
                 rel = r.json()
                 latest = (rel.get("tag_name") or "").lstrip("vV").strip()
+                release_title = (rel.get("name") or "").strip()
+                release_notes = (rel.get("body") or "").strip()
                 download_url = rel.get("html_url") or ""
                 for asset in rel.get("assets") or []:
                     name = (asset.get("name") or "").lower()
@@ -1018,6 +1044,7 @@ def api_version():
             pass
     if not latest:
         try:
+            from . import config_remota
             config_remota.cargar(forzar=False)
             latest = config_remota.texto("ultima_version", maximo=30)
             download_url = config_remota.url("url_app", "")
@@ -1029,6 +1056,8 @@ def api_version():
         "latest": latest or APP_VERSION,
         "update_available": update_available,
         "download_url": download_url,
+        "release_title": release_title,
+        "release_notes": release_notes,
     }
 
 

@@ -31,10 +31,14 @@ def _pick_folder(initial: str) -> None:
 
 
 def _find_free_port(preferred: int = 8000) -> int:
+    """Usa bind() en lugar de connect_ex(): en Windows es instantáneo (~0.1 ms vs ~1-2 s)."""
     for port in (preferred, *range(8001, 8020)):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-            if s.connect_ex(("127.0.0.1", port)) != 0:
+            try:
+                s.bind(("127.0.0.1", port))
                 return port
+            except OSError:
+                continue
     return preferred
 
 
@@ -42,9 +46,10 @@ def _wait_for_server(host: str, port: int, timeout: float = 8.0) -> None:
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.settimeout(0.15)
             if s.connect_ex((host, port)) == 0:
                 return
-        time.sleep(0.08)
+        time.sleep(0.02)
 
 
 def _load_tray_image():
@@ -71,6 +76,34 @@ def _load_tray_image():
     return img
 
 
+_MUTEX_NAME = "Local\\epub-search-desktop-instance"
+_mutex_handle = None
+
+
+def _ensure_single_instance() -> bool:
+    """Devuelve True si somos la primera instancia. Si ya existe otra, la trae al frente."""
+    if sys.platform != "win32":
+        return True
+    global _mutex_handle
+    import ctypes
+    from epub_search.config import CACHE_DIR
+
+    kernel32 = ctypes.windll.kernel32
+    _mutex_handle = kernel32.CreateMutexW(None, False, _MUTEX_NAME)
+    ERROR_ALREADY_EXISTS = 183
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        port_file = CACHE_DIR / "instance.port"
+        if port_file.exists():
+            try:
+                import httpx
+                existing_port = int(port_file.read_text(encoding="utf-8").strip())
+                httpx.post(f"http://127.0.0.1:{existing_port}/api/window/show", timeout=2.0)
+            except Exception:
+                pass
+        return False
+    return True
+
+
 def main() -> None:
     multiprocessing.freeze_support()
 
@@ -86,11 +119,21 @@ def main() -> None:
     if sys.stderr is None:
         sys.stderr = open(os.devnull, "w", encoding="utf-8")
 
+    if not _ensure_single_instance():
+        return
+
     port = _find_free_port(8000)
     url = f"http://127.0.0.1:{port}"
 
     import uvicorn
-    from epub_search.webapp import app, set_notify_callback
+    from epub_search.config import CACHE_DIR
+    from epub_search.webapp import app, set_notify_callback, set_show_window_callback
+
+    port_file = CACHE_DIR / "instance.port"
+    try:
+        port_file.write_text(str(port), encoding="utf-8")
+    except OSError:
+        pass
 
     config = uvicorn.Config(
         app, host="127.0.0.1", port=port, log_level="warning", log_config=None
@@ -182,6 +225,7 @@ def main() -> None:
                     pass
 
             set_notify_callback(_notify_user)
+            set_show_window_callback(_show_window)
             window.events.closing += _on_closing
 
             tray_thread = threading.Thread(target=tray.run, daemon=True)
@@ -199,6 +243,10 @@ def main() -> None:
             pass
     finally:
         server.should_exit = True
+        try:
+            port_file.unlink(missing_ok=True)
+        except Exception:
+            pass
         try:
             if tray_ref["icon"] is not None:
                 tray_ref["icon"].stop()
