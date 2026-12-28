@@ -1,5 +1,5 @@
 #define MyAppName "epub-search"
-#define MyAppVersion "0.5.6"
+#define MyAppVersion "0.5.7"
 #define MyAppPublisher "Jaime León"
 #define MyAppExeName "epub-search.exe"
 
@@ -7,6 +7,7 @@
 AppId={{8E5F3A2B-7B41-4D89-9C43-E2B6B7C0A150}
 AppName={#MyAppName}
 AppVersion={#MyAppVersion}
+AppVerName={#MyAppName}
 AppPublisher={#MyAppPublisher}
 DefaultDirName={autopf}\{#MyAppName}
 DefaultGroupName={#MyAppName}
