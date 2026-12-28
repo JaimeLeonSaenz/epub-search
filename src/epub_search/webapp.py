@@ -32,7 +32,7 @@ from .sources import epub_libre, libgen
 
 APP_VERSION = "0.5.0"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
-GITHUB_REPO = ""
+GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
 app = FastAPI(title="epub-search", version=APP_VERSION)
 

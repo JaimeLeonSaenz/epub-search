@@ -71,7 +71,7 @@ Aplicación de escritorio híbrida para Windows (**`pywebview` + FastAPI + SQLit
 ## Desarrollo local
 
 ```powershell
-git clone https://github.com/<tu-usuario>/epub-search.git
+git clone https://github.com/JaimeLeonSaenz/epub-search.git
 cd epub-search
 pip install -e .
 ```
@@ -100,4 +100,4 @@ Salida: `dist/installer/epub-search-Setup.exe` (~33.9 MB, incluye `aria2c.EXE` y
 
 ## Licencia
 
-Distribuido bajo la licencia [MIT](LICENSE) © 2026 **Jaime León**.
+Distribuido bajo la licencia [MIT + No Capture License (MITNC-1.1)](LICENSE) (`LicenseRef-MITNC-1.1`, *source-available*) © 2026 **Jaime León**.

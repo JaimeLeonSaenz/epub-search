@@ -11,3 +11,4 @@ catalogo_actualizado.csv
 *.db-shm
 detalle_*.html
 *.log
+scripts_local/
