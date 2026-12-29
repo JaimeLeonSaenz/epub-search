@@ -1,5 +1,5 @@
 #define MyAppName "epub-search"
-#define MyAppVersion "0.5.10"
+#define MyAppVersion "0.5.11"
 #define MyAppPublisher "Jaime León"
 #define MyAppExeName "epub-search.exe"
 
