@@ -307,6 +307,18 @@
   }
   .book-card-title:hover { color: var(--accent); text-decoration: underline; }
   .book-card-author { font-size: 13px; font-weight: 500; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .author-link {
+    background: none; border: none; padding: 0; margin: 0;
+    color: inherit; font: inherit; cursor: pointer;
+    text-align: left; display: inline;
+  }
+  .author-link:hover { color: var(--accent); text-decoration: underline; }
+  .author-sep { color: var(--muted); }
+  .source-pill.author-filter-chip {
+    background: var(--accent-soft); color: var(--accent); border-color: transparent;
+    cursor: pointer;
+  }
+  .source-pill.author-filter-chip:hover { filter: brightness(0.95); }
   .book-card-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
   .book-card-genres { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .book-card-synopsis {
@@ -550,13 +562,14 @@
     }
   }
 
-  /* ─── Mini floating downloads dock (bottom-left) ─── */
+  /* ─── Mini floating downloads dock (bottom-left, aligned with filter rail) ─── */
   .dl-dock {
     position: fixed;
-    left: 18px;
+    left: 28px;
     bottom: 18px;
-    width: 320px;
-    max-width: calc(100vw - 36px);
+    width: 260px;
+    max-width: calc(100vw - 56px);
+    max-height: min(320px, calc(100vh - 100px));
     background: var(--surface);
     border: 1px solid var(--border-strong);
     border-radius: 12px;
@@ -566,7 +579,7 @@
     display: none;
     animation: fadeUp .22s cubic-bezier(.22, 1, .36, 1) both;
   }
-  .dl-dock.visible { display: block; }
+  .dl-dock.visible { display: flex; flex-direction: column; }
   .dl-dock-head {
     display: flex;
     align-items: center;
@@ -575,6 +588,7 @@
     padding: 9px 12px;
     background: var(--surface-2);
     border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
   }
   .dl-dock.minimized .dl-dock-head { border-bottom: none; }
   .dl-dock-title {
@@ -585,7 +599,11 @@
     font-weight: 700;
     color: var(--text);
     cursor: pointer;
+    flex: 1;
     min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .dl-dock-actions { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   .dl-dock-btn {
@@ -604,8 +622,11 @@
   }
   .dl-dock-btn:hover { background: var(--border); color: var(--text); }
   .dl-dock-list {
-    max-height: 210px;
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: 240px;
     overflow-y: auto;
+    overflow-x: hidden;
     display: flex;
     flex-direction: column;
   }
@@ -616,6 +637,7 @@
     display: flex;
     flex-direction: column;
     gap: 5px;
+    min-width: 0;
   }
   .dl-dock-item:last-child { border-bottom: none; }
   .dl-dock-row {
@@ -623,6 +645,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
+    min-width: 0;
   }
   .dl-dock-name {
     font-size: 12.5px;
@@ -657,7 +680,16 @@
     flex-shrink: 0;
   }
   .dl-dock-mini-btn:hover { border-color: var(--accent); color: var(--accent); }
-  .dl-dock .dl-progress { height: 5px; }
+  .dl-dock .dl-progress { height: 5px; width: 100%; overflow: hidden; }
+  @media (max-width: 860px) {
+    .dl-dock {
+      left: 16px;
+      right: 16px;
+      bottom: 12px;
+      width: auto;
+      max-width: none;
+    }
+  }
 
   /* ─── Multi-select checkbox & batch bar ─── */
   .book-card-row.selected {
@@ -1051,6 +1083,7 @@
   const $ = id => document.getElementById(id);
   const state = {
     tab: 'buscar',
+    authorFilter: '',
     stats: { total: 0, by_source: {} },
     jobs: [],
     dockDismissed: false,
@@ -1114,6 +1147,7 @@
     if (state.tab === 'buscar') {
       const q = $('query').value.trim();
       if (q) p.set('q', q);
+      if (state.authorFilter) p.set('author', state.authorFilter);
       if ($('lang').value !== 'es') p.set('lang', $('lang').value);
       if ($('search-sort').value !== 'relevance') p.set('sort', $('search-sort').value);
       if ($('search-ext').value !== 'epub') p.set('ext', $('search-ext').value);
@@ -1161,10 +1195,68 @@
   }
   function goHome() {
     $('query').value = '';
+    state.authorFilter = '';
     $('search-shell').classList.add('is-home');
     $('results-wrap').style.display = 'none';
     showTab('buscar');
     $('query').focus();
+  }
+
+  /* ─── Author links & search-by-author ─── */
+  const GENERIC_AUTHORS = new Set([
+    'autor desconocido', 'desconocido', 'anónimo', 'anonimo',
+    'vv. aa.', 'vv.aa.', 'aa. vv.', 'aa.vv.',
+    'varios autores', 'varios', 'sin autor', 'unknown',
+  ]);
+  function splitAuthors(raw) {
+    const s = String(raw || '').trim();
+    if (!s || GENERIC_AUTHORS.has(s.toLowerCase())) return [];
+    const parts = s.split(/\s*(?:&|;)\s*/).map(p => p.trim()).filter(Boolean);
+    return parts.filter(p => !GENERIC_AUTHORS.has(p.toLowerCase()));
+  }
+  function searchByAuthor(authorName) {
+    const name = String(authorName || '').trim();
+    if (!name) return;
+    closeModal('book-modal');
+    $('query').value = '';
+    state.authorFilter = name;
+    state.tab = 'buscar';
+    document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b.dataset.tab === 'buscar'));
+    document.querySelectorAll('.section-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-buscar'));
+    doSearch({ keepAuthor: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+  function renderAuthorLinks(container, rawAuthor, opts) {
+    container.innerHTML = '';
+    const raw = String(rawAuthor || '').trim();
+    if (!raw) {
+      container.textContent = 'Autor desconocido';
+      return;
+    }
+    const authors = splitAuthors(raw);
+    if (!authors.length) {
+      container.textContent = raw;
+      return;
+    }
+    // Preserve original separator style between displayed items
+    const parts = raw.split(/\s*(?:&|;)\s*/).map(p => p.trim()).filter(Boolean);
+    parts.forEach((part, idx) => {
+      if (idx > 0) {
+        container.appendChild(el('span', 'author-sep', ' & '));
+      }
+      if (GENERIC_AUTHORS.has(part.toLowerCase())) {
+        container.appendChild(document.createTextNode(part));
+      } else {
+        const btn = el('button', 'author-link', part);
+        btn.type = 'button';
+        btn.title = 'Buscar títulos de ' + part;
+        btn.addEventListener('click', e => {
+          e.stopPropagation();
+          searchByAuthor(part);
+        });
+        container.appendChild(btn);
+      }
+    });
   }
 
   /* ─── Modals ─── */
@@ -1184,7 +1276,7 @@
   }
   async function openBookModal(book) {
     $('book-modal-title').textContent = book.title || '(sin título)';
-    $('book-modal-author').textContent = book.author || 'Autor desconocido';
+    renderAuthorLinks($('book-modal-author'), book.author);
     $('book-modal-meta').innerHTML = '';
     $('book-modal-actions').innerHTML = '';
 
@@ -1296,7 +1388,9 @@
     const title = el('div', 'book-card-title', book.title || '(sin título)');
     title.addEventListener('click', () => openBookModal(Object.assign({ source: srcKey }, book)));
     body.appendChild(title);
-    body.appendChild(el('div', 'book-card-author', book.author || 'Autor desconocido'));
+    const authorEl = el('div', 'book-card-author');
+    renderAuthorLinks(authorEl, book.author);
+    body.appendChild(authorEl);
 
     const badges = el('div', 'book-card-badges');
     badges.appendChild(sourceBadge(srcKey));
@@ -1348,9 +1442,12 @@
   }
 
   /* ─── Search ─── */
-  async function doSearch() {
+  async function doSearch(opts) {
+    const keepAuthor = Boolean(opts && opts.keepAuthor);
+    if (!keepAuthor) state.authorFilter = '';
     const q = $('query').value.trim();
-    if (!q) { $('query').focus(); return; }
+    const author = state.authorFilter.trim();
+    if (!q && !author) { $('query').focus(); return; }
 
     state.tab = 'buscar';
     $('search-shell').classList.remove('is-home');
@@ -1368,7 +1465,13 @@
     const btn = $('search-btn');
     btn.disabled = true;
     btn.textContent = 'Buscando…';
-    $('results-heading').textContent = 'Resultados para "' + q + '"';
+    if (author && !q) {
+      $('results-heading').textContent = 'Títulos de "' + author + '"';
+    } else if (author && q) {
+      $('results-heading').textContent = 'Resultados para "' + q + '" · Autor: ' + author;
+    } else {
+      $('results-heading').textContent = 'Resultados para "' + q + '"';
+    }
     $('results-meta').textContent = 'Buscando en las fuentes seleccionadas…';
     $('results-source-pills').innerHTML = '';
 
@@ -1380,7 +1483,9 @@
     list.appendChild(loading);
 
     try {
-      const params = new URLSearchParams({ q, lang, sources, limit: '25', sort, ext, access });
+      const params = new URLSearchParams({ lang, sources, limit: '25', sort, ext, access });
+      if (q) params.append('q', q);
+      if (author) params.append('author', author);
       if (content) params.append('content', content);
       const data = await getJSON('/api/search?' + params.toString());
 
@@ -1401,6 +1506,17 @@
 
       const pills = $('results-source-pills');
       pills.innerHTML = '';
+      if (author) {
+        const chip = el('button', 'source-pill author-filter-chip', 'Autor: ' + author + ' ×');
+        chip.type = 'button';
+        chip.title = 'Quitar filtro de autor';
+        chip.addEventListener('click', () => {
+          state.authorFilter = '';
+          if ($('query').value.trim()) doSearch();
+          else goHome();
+        });
+        pills.appendChild(chip);
+      }
       if (sources.includes('local')) {
         const err = errors.find(e => e.startsWith('EpubLibre'));
         pills.appendChild(el('span', 'source-pill ' + (err ? 'error-chip' : 'epublibre'), err ? 'EpubLibre: error' : 'EpubLibre: ' + counts.local));
@@ -2092,7 +2208,9 @@
     document.querySelectorAll('.home-stat').forEach(b => b.addEventListener('click', () => showTab(b.dataset.go)));
 
     for (const id of ['lang', 'search-sort', 'search-ext', 'search-content', 'search-access', 'search-source']) {
-      $(id).addEventListener('change', () => { if ($('query').value.trim()) doSearch(); });
+      $(id).addEventListener('change', () => {
+        if ($('query').value.trim() || state.authorFilter) doSearch({ keepAuthor: true });
+      });
     }
     ['novedades-genero', 'novedades-lang', 'novedades-per-page'].forEach(id => $(id).addEventListener('change', () => loadNovedades(1)));
     ['gen-select', 'gen-lang', 'gen-ordenar'].forEach(id => $(id).addEventListener('change', () => loadGenerosCatalogo(1)));
@@ -2159,15 +2277,16 @@
       showTab('generos', { page });
     } else if (tab === 'descargas') {
       showTab('descargas');
-    } else if (p.get('q')) {
-      $('query').value = p.get('q');
+    } else if (p.get('q') || p.get('author')) {
+      if (p.get('q')) $('query').value = p.get('q');
+      if (p.get('author')) state.authorFilter = p.get('author');
       if (p.get('lang')) $('lang').value = p.get('lang');
       if (p.get('sort')) $('search-sort').value = p.get('sort');
       if (p.get('ext')) $('search-ext').value = p.get('ext');
       if (p.get('content')) $('search-content').dataset.pending = p.get('content');
       if (p.get('access')) $('search-access').value = p.get('access');
       if (p.get('source')) $('search-source').value = p.get('source');
-      doSearch();
+      doSearch({ keepAuthor: Boolean(state.authorFilter) });
     }
   }
 

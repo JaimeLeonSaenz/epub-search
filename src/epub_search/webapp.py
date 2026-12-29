@@ -244,12 +244,29 @@ def _search_local(
     content: Optional[str] = None,
     access: str = "all",
     sort: str = "relevance",
+    author: Optional[str] = None,
 ) -> list[dict]:
     if access == "direct":
         return []
+    q_clean = (q or "").strip()
+    author_clean = (author or "").strip()
+    if not q_clean and not author_clean:
+        return []
     conn = db.connect()
     try:
-        fts_q = db.fts_query(q)
+        fts_parts: list[str] = []
+        if q_clean:
+            q_fts = db.fts_query(q_clean)
+            if q_fts:
+                fts_parts.append(f"({q_fts})" if author_clean else q_fts)
+        if author_clean:
+            a_terms = [
+                t.replace('"', "") for t in author_clean.split() if t.replace('"', "")
+            ]
+            if a_terms:
+                a_fts = " ".join(f'author:"{t}"*' for t in a_terms)
+                fts_parts.append(f"({a_fts})" if q_clean else a_fts)
+        fts_q = " ".join(fts_parts) if fts_parts else None
         if fts_q:
             where = ["books_fts MATCH ?"]
             params: list = [fts_q]
@@ -282,9 +299,17 @@ def _search_local(
                 pass
 
         # Fallback rápido con LIKE nativo (sin UDF por fila)
-        pat = f"%{q}%"
-        where = ["(title LIKE ? OR author LIKE ? OR genres LIKE ? OR synopsis LIKE ?)"]
-        params = [pat, pat, pat, pat]
+        where = []
+        params = []
+        if q_clean:
+            pat = f"%{q_clean}%"
+            where.append(
+                "(title LIKE ? OR author LIKE ? OR genres LIKE ? OR synopsis LIKE ?)"
+            )
+            params.extend([pat, pat, pat, pat])
+        if author_clean:
+            where.append("author LIKE ?")
+            params.append(f"%{author_clean}%")
         if lang:
             where.append("language = ?")
             params.append(lang)
@@ -357,7 +382,8 @@ def _search_libgen(
 
 @app.get("/api/search")
 def api_search(
-    q: str = Query(..., min_length=1),
+    q: str = Query(""),
+    author: Optional[str] = Query(None),
     lang: str = Query("es"),
     sources: str = Query("local,libgen"),
     limit: int = Query(25, ge=1, le=100),
@@ -366,19 +392,33 @@ def api_search(
     access: str = Query("all"),
     sort: str = Query("relevance"),
 ):
+    q_clean = (q or "").strip()
+    author_clean = (author or "").strip()
+    if not q_clean and not author_clean:
+        raise HTTPException(400, "Indica un término de búsqueda o un autor")
+
     lang_code = _LANG_MAP.get(lang, lang if len(lang) == 2 else None)
     wanted = {s.strip().lower() for s in sources.split(",") if s.strip()}
     results: dict[str, list] = {"local": [], "libgen": []}
+    libgen_q = f"{q_clean} {author_clean}".strip()
 
     with ThreadPoolExecutor(max_workers=2) as pool:
         futs = {}
         if "local" in wanted:
             futs["local"] = pool.submit(
-                _search_local, q, lang_code, limit, ext, content, access, sort
+                _search_local,
+                q_clean,
+                lang_code,
+                limit,
+                ext,
+                content,
+                access,
+                sort,
+                author_clean or None,
             )
         if "libgen" in wanted and not content:
             futs["libgen"] = pool.submit(
-                _search_libgen, q, lang_code, limit, ext, access, sort
+                _search_libgen, libgen_q, lang_code, limit, ext, access, sort
             )
         for key, fut in futs.items():
             try:
