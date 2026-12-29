@@ -29,7 +29,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.7"
+APP_VERSION = "0.5.8"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -134,6 +134,7 @@ def _new_job(info: dict) -> str:
             "progress": 0,
             "speed": "",
             "eta": "",
+            "status_text": "",
             "output_dir": info.get("output_dir", ""),
             "started_at": time.time(),
             "finished_at": None,
@@ -542,6 +543,8 @@ _PREFS_FILE = CACHE_DIR / "prefs.json"
 _ARIA2_PCT_RE = re.compile(r"\((\d{1,3})%\)")
 _ARIA2_DL_RE = re.compile(r"\bDL:([^\s\]]+)")
 _ARIA2_ETA_RE = re.compile(r"\bETA:([^\s\]]+)")
+_ARIA2_CN_RE = re.compile(r"\bCN:(\d+)")
+_ARIA2_SD_RE = re.compile(r"\bSD:(\d+)")
 
 
 def _load_prefs() -> dict:
@@ -810,7 +813,20 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
                     progress=pct,
                     speed=m_dl.group(1) if m_dl else "",
                     eta=m_eta.group(1) if m_eta else "",
+                    status_text="",
                 )
+            elif not _is_cancelled(job_id):
+                m_cn = _ARIA2_CN_RE.search(line)
+                m_sd = _ARIA2_SD_RE.search(line)
+                if m_cn or m_sd:
+                    cn = m_cn.group(1) if m_cn else "0"
+                    sd = m_sd.group(1) if m_sd else "0"
+                    txt = (
+                        f"Sin seeds aún (CN:{cn} · SD:0)"
+                        if sd == "0"
+                        else f"Conectando… (CN:{cn} · SD:{sd})"
+                    )
+                    _update_job(job_id, status_text=txt)
         returncode = proc.wait()
         if _is_cancelled(job_id):
             raise RuntimeError("Cancelada por el usuario")

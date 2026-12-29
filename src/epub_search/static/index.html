@@ -1741,6 +1741,7 @@
           const parts = [pct + '%'];
           if (job.speed) parts.push(job.speed + '/s');
           if (job.eta) parts.push('ETA ' + job.eta);
+          else if (pct === 0 && job.status_text) parts.push(job.status_text);
           wrap.appendChild(el('div', 'dl-progress-text', parts.join(' · ')));
           row.appendChild(wrap);
         } else {
@@ -1844,6 +1845,7 @@
         const parts = [`${pct}%`];
         if (job.speed) parts.push(`${job.speed}/s`);
         if (job.eta) parts.push(`ETA ${job.eta}`);
+        else if (pct === 0 && job.status_text) parts.push(job.status_text);
         item.appendChild(el('div', 'dl-dock-meta', parts.join(' · ')));
       } else if (job.status === 'done') {
         item.appendChild(el('div', 'dl-dock-meta done', '✓ Completada'));
