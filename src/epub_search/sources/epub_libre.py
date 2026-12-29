@@ -133,7 +133,6 @@ def fetch_books(
             publicado = row[11].strip()
             estado = row[12].strip()
             valoracion = row[13].strip()
-            votos = row[14].strip()
             enlace = row[15].strip()
             portada = row[16].strip()
 
@@ -144,7 +143,7 @@ def fetch_books(
             if only_available and not estado.lower().startswith("disp"):
                 continue
 
-            tipo_pub, fecha_pub = parsear_publicado(publicado)
+            _, fecha_pub = parsear_publicado(publicado)
             if not fecha_pub:
                 continue
 

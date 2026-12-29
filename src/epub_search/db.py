@@ -83,23 +83,7 @@ def rebuild_fts(conn):
     except sqlite3.OperationalError:
         pass
     
-def _create_fts(conn):
-    """Crea tabla FTS5 para búsqueda rápida de texto completo."""
-    conn.execute("""
-        CREATE VIRTUAL TABLE IF NOT EXISTS books_fts USING fts5(
-            title, author, genres, synopsis,
-            content=books,
-            content_rowid=rowid,
-            tokenize='unicode61 remove_diacritics 1'
-        )
-    """)
-    conn.execute("""
-        INSERT OR IGNORE INTO books_fts(books_fts) VALUES('rebuild')
-    """)
-    conn.commit()
-
-
-def _fts_query(user_q: str):
+def fts_query(user_q: str):
     terms = [t.replace('"', "") for t in user_q.split() if t.replace('"', "")]
     if not terms:
         return None

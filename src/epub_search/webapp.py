@@ -5,9 +5,11 @@ Uso:
     epub-search web --port 9000
     epub-search web --reload     # recarga automática al editar código
 """
+
 import hashlib
 import io
 import json
+import platform
 import re
 import shutil
 import subprocess
@@ -85,6 +87,7 @@ def _notify(title: str, message: str) -> None:
     except Exception:
         pass
 
+
 _STATIC_DIR = Path(__file__).resolve().parent / "static"
 _INDEX_FILE = _STATIC_DIR / "index.html"
 
@@ -160,6 +163,7 @@ def _is_cancelled(job_id: str) -> bool:
 
 # ─── Utilidades de nombre de archivo y rutas ───────────────────────────
 
+
 def _clean_filename_part(text: str) -> str:
     s = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "", (text or "")).strip(" .")
     s = re.sub(r"\s+", " ", s)
@@ -204,7 +208,12 @@ def _unique_dest(out_dir: Path, filename: str) -> Path:
 # ─── Búsqueda (insensible a tildes) ────────────────────────────────────
 
 _LANG_MAP = {
-    "es": "es", "ca": "ca", "en": "en", "fr": "fr", "de": "de", "it": "it",
+    "es": "es",
+    "ca": "ca",
+    "en": "en",
+    "fr": "fr",
+    "de": "de",
+    "it": "it",
     "todos": None,
 }
 
@@ -240,7 +249,7 @@ def _search_local(
         return []
     conn = db.connect()
     try:
-        fts_q = db._fts_query(q)
+        fts_q = db.fts_query(q)
         if fts_q:
             where = ["books_fts MATCH ?"]
             params: list = [fts_q]
@@ -263,7 +272,7 @@ def _search_local(
                     f"""SELECT b.*
                         FROM books b
                         JOIN books_fts ON b.id = books_fts.rowid
-                        WHERE {' AND '.join(where)}
+                        WHERE {" AND ".join(where)}
                         ORDER BY {order_sql}
                         LIMIT ?""",
                     params,
@@ -287,11 +296,13 @@ def _search_local(
             params.append(f"%{content}%")
         if access == "magnet":
             where.append("magnet IS NOT NULL AND magnet != ''")
-        order_sql = _SEARCH_ORDER_LIKE_SQL.get(sort, _SEARCH_ORDER_LIKE_SQL["relevance"])
+        order_sql = _SEARCH_ORDER_LIKE_SQL.get(
+            sort, _SEARCH_ORDER_LIKE_SQL["relevance"]
+        )
         params.append(limit)
         rows = conn.execute(
             f"""SELECT * FROM books
-                WHERE {' AND '.join(where)}
+                WHERE {" AND ".join(where)}
                 ORDER BY {order_sql}
                 LIMIT ?""",
             params,
@@ -312,6 +323,7 @@ def _search_libgen(
     if access == "magnet":
         return []
     from .sources import libgen
+
     lg = libgen.LibgenClient()
     books = lg.search(q, limit=limit, lang=lang)
     items = [
@@ -331,7 +343,9 @@ def _search_libgen(
     if ext and ext != "all":
         items = [b for b in items if (b.get("extension") or "").lower() == ext.lower()]
     if sort == "year_desc":
-        items.sort(key=lambda b: (b.get("year") is not None, b.get("year") or 0), reverse=True)
+        items.sort(
+            key=lambda b: (b.get("year") is not None, b.get("year") or 0), reverse=True
+        )
     elif sort == "year_asc":
         items.sort(key=lambda b: (b.get("year") is None, b.get("year") or 9999))
     elif sort == "title":
@@ -380,6 +394,7 @@ def api_search(
 
 
 # ─── Catálogo, Novedades, Géneros y Detalles ───────────────────────────
+
 
 @app.get("/api/novedades")
 def api_novedades(
@@ -487,7 +502,12 @@ def api_catalogo(
             params.append(idioma)
 
         where_clause = " AND ".join(condiciones)
-        orden_map = {"titulo": "title", "autor": "author", "year": "year", "rating": "rating"}
+        orden_map = {
+            "titulo": "title",
+            "autor": "author",
+            "year": "year",
+            "rating": "rating",
+        }
         orden_columna = orden_map.get(ordenar, "title")
         orden_direccion = "ASC" if orden == "asc" else "DESC"
 
@@ -587,7 +607,9 @@ def _open_folder_dialog(initial: str) -> str:
     if getattr(sys, "frozen", False):
         res = subprocess.run(
             [sys.executable, "--pick-folder", initial],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True,
+            text=True,
+            timeout=180,
         )
     else:
         script = (
@@ -603,7 +625,9 @@ def _open_folder_dialog(initial: str) -> str:
         )
         res = subprocess.run(
             [sys.executable, "-c", script, initial],
-            capture_output=True, text=True, timeout=180,
+            capture_output=True,
+            text=True,
+            timeout=180,
         )
     if res.returncode != 0:
         raise RuntimeError(f"Selector de carpetas falló: {res.stderr[:200]}")
@@ -675,7 +699,9 @@ def _open_folder_select_windows(target: Path) -> None:
         try:
             hr = shell32.SHOpenFolderAndSelectItems(pidl, 0, None, 0)
             if hr != 0:
-                raise OSError(f"SHOpenFolderAndSelectItems falló (HRESULT 0x{hr & 0xFFFFFFFF:08X})")
+                raise OSError(
+                    f"SHOpenFolderAndSelectItems falló (HRESULT 0x{hr & 0xFFFFFFFF:08X})"
+                )
         finally:
             shell32.ILFree(pidl)
     finally:
@@ -690,12 +716,13 @@ def api_open_folder(req: OpenFolderRequest):
     if not target.exists():
         raise HTTPException(404, "El archivo no existe en disco")
     try:
-        if sys.platform == "win32":
+        current_platform = platform.system()
+        if current_platform == "Windows":
             try:
                 _open_folder_select_windows(target)
             except Exception:
                 subprocess.Popen(f'explorer.exe /select,"{target}"')
-        elif sys.platform == "darwin":
+        elif current_platform == "Darwin":
             subprocess.Popen(["open", "-R", str(target)])
         else:
             subprocess.Popen(["xdg-open", str(target.parent)])
@@ -738,20 +765,24 @@ def api_download(req: DownloadRequest):
         raise HTTPException(400, f"Fuente desconocida: {req.source}")
 
     job_id = _new_job(info)
-    threading.Thread(
-        target=_run_download, args=(job_id, info), daemon=True
-    ).start()
+    threading.Thread(target=_run_download, args=(job_id, info), daemon=True).start()
     return {"job_id": job_id, "book": info}
 
 
 def _run_download(job_id: str, info: dict):
     try:
         if _is_cancelled(job_id):
-            _update_job(job_id, status="cancelled", speed="", eta="", finished_at=time.time())
+            _update_job(
+                job_id, status="cancelled", speed="", eta="", finished_at=time.time()
+            )
             return
         _update_job(job_id, status="running", progress=0)
         raw_dir = info.get("output_dir") or ""
-        out_dir = Path(raw_dir).expanduser() if raw_dir else Path.home() / "Downloads" / "epub-search"
+        out_dir = (
+            Path(raw_dir).expanduser()
+            if raw_dir
+            else Path.home() / "Downloads" / "epub-search"
+        )
         out_dir.mkdir(parents=True, exist_ok=True)
 
         if info["source"] == "epublibre":
@@ -762,20 +793,38 @@ def _run_download(job_id: str, info: dict):
             raise RuntimeError(f"Fuente no soportada: {info['source']}")
 
         if _is_cancelled(job_id):
-            _update_job(job_id, status="cancelled", speed="", eta="", finished_at=time.time())
+            _update_job(
+                job_id, status="cancelled", speed="", eta="", finished_at=time.time()
+            )
             return
 
         _update_job(
-            job_id, status="done", progress=100, speed="", eta="",
-            output_path=str(path), finished_at=time.time(),
+            job_id,
+            status="done",
+            progress=100,
+            speed="",
+            eta="",
+            output_path=str(path),
+            finished_at=time.time(),
         )
         _notify("Descarga completada", f"{path.name}")
     except Exception as e:
         if _is_cancelled(job_id):
-            _update_job(job_id, status="cancelled", error=None, speed="", eta="", finished_at=time.time())
+            _update_job(
+                job_id,
+                status="cancelled",
+                error=None,
+                speed="",
+                eta="",
+                finished_at=time.time(),
+            )
         else:
             _update_job(
-                job_id, status="error", error=str(e), speed="", eta="",
+                job_id,
+                status="error",
+                error=str(e),
+                speed="",
+                eta="",
                 finished_at=time.time(),
             )
             _notify("Error de descarga", f"{info.get('title', 'Libro')}: {e}")
@@ -796,7 +845,8 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
     proc = subprocess.Popen(
         [
             aria2,
-            "--dir", str(work_dir),
+            "--dir",
+            str(work_dir),
             "--seed-time=0",
             "--bt-stop-timeout=120",
             "--summary-interval=1",
@@ -890,7 +940,9 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
             raise RuntimeError("aria2c terminó pero no se encontró archivo")
 
         ext = candidates[0].suffix.lstrip(".") or info.get("extension") or "epub"
-        clean_name = _format_book_filename(info.get("title", ""), info.get("author", ""), ext)
+        clean_name = _format_book_filename(
+            info.get("title", ""), info.get("author", ""), ext
+        )
         dest = _unique_dest(out_dir, clean_name)
         shutil.move(str(candidates[0]), str(dest))
         return dest
@@ -903,6 +955,7 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
 
 def _dl_libgen(job_id: str, info: dict, out_dir: Path) -> Path:
     from .sources import libgen
+
     lg = libgen.LibgenClient()
     work_dir = out_dir / f".epub_dl_{job_id}"
     work_dir.mkdir(parents=True, exist_ok=True)
@@ -917,7 +970,9 @@ def _dl_libgen(job_id: str, info: dict, out_dir: Path) -> Path:
             is_cancelled=lambda: _is_cancelled(job_id),
         )
         ext = raw_path.suffix.lstrip(".") or info.get("extension") or "epub"
-        clean_name = _format_book_filename(info.get("title", ""), info.get("author", ""), ext)
+        clean_name = _format_book_filename(
+            info.get("title", ""), info.get("author", ""), ext
+        )
         dest = _unique_dest(out_dir, clean_name)
         shutil.move(str(raw_path), str(dest))
         return dest
@@ -967,7 +1022,8 @@ def api_downloads_clear():
     """Elimina del servidor las descargas completadas, con error o canceladas."""
     with _jobs_lock:
         to_remove = [
-            jid for jid, job in _jobs.items()
+            jid
+            for jid, job in _jobs.items()
             if job.get("status") in ("done", "error", "cancelled")
         ]
         for jid in to_remove:
@@ -979,21 +1035,32 @@ def api_downloads_clear():
 
 # ─── Actualización de catálogo y versión ───────────────────────────────
 
+
 def _run_catalog_update(force: bool = False):
     from . import config_remota
     from .sources import epub_libre
+
     default_zip_url = "https://www.dropbox.com/s/a9r4p7oyaftaz1b/csv_full_imgs.zip?dl=1"
     default_csv_name = "csv_full_imgs.csv"
     try:
         with _update_lock:
-            _update_state.update(running=True, message="Consultando catálogo remoto…", error=None, count=0)
+            _update_state.update(
+                running=True,
+                message="Consultando catálogo remoto…",
+                error=None,
+                count=0,
+            )
 
         config_remota.cargar(forzar=force)
         zip_url = config_remota.url("zip_url", default_zip_url)
         csv_name = config_remota.nombre_archivo("csv_nombre", default_csv_name)
 
         meta_path = CACHE_DIR / "updater_meta.json"
-        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        meta = (
+            json.loads(meta_path.read_text(encoding="utf-8"))
+            if meta_path.exists()
+            else {}
+        )
         headers = {
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -1009,14 +1076,22 @@ def _run_catalog_update(force: bool = False):
         resp = httpx.get(zip_url, headers=headers, follow_redirects=True, timeout=180.0)
         if resp.status_code == 304:
             with _update_lock:
-                _update_state.update(running=False, message="El catálogo ya está al día (sin cambios).", count=0)
+                _update_state.update(
+                    running=False,
+                    message="El catálogo ya está al día (sin cambios).",
+                    count=0,
+                )
             return
         resp.raise_for_status()
 
         md5_actual = hashlib.md5(resp.content).hexdigest()
         if md5_actual == meta.get("md5") and not force:
             with _update_lock:
-                _update_state.update(running=False, message="El catálogo ya está al día (mismo MD5).", count=0)
+                _update_state.update(
+                    running=False,
+                    message="El catálogo ya está al día (mismo MD5).",
+                    count=0,
+                )
             return
 
         with _update_lock:
@@ -1034,7 +1109,10 @@ def _run_catalog_update(force: bool = False):
         with _update_lock:
             _update_state["message"] = "Procesando libros…"
         books = epub_libre.fetch_books(
-            csv_path=tmp, limit=0, only_spanish=False, only_available=False,
+            csv_path=tmp,
+            limit=0,
+            only_spanish=False,
+            only_available=False,
         )
 
         with _update_lock:
@@ -1070,7 +1148,9 @@ def api_update(force: bool = Query(False)):
     with _update_lock:
         if _update_state["running"]:
             return dict(_update_state)
-        _update_state.update(running=True, message="Iniciando actualización…", error=None, count=0)
+        _update_state.update(
+            running=True, message="Iniciando actualización…", error=None, count=0
+        )
     threading.Thread(target=_run_catalog_update, args=(force,), daemon=True).start()
     return dict(_update_state)
 
@@ -1097,7 +1177,10 @@ def api_version():
         try:
             r = httpx.get(
                 f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
-                headers={"Accept": "application/vnd.github+json", "User-Agent": f"epub-search/{APP_VERSION}"},
+                headers={
+                    "Accept": "application/vnd.github+json",
+                    "User-Agent": f"epub-search/{APP_VERSION}",
+                },
                 timeout=6.0,
             )
             if r.status_code == 200:
@@ -1116,12 +1199,15 @@ def api_version():
     if not latest:
         try:
             from . import config_remota
+
             config_remota.cargar(forzar=False)
             latest = config_remota.texto("ultima_version", maximo=30)
             download_url = config_remota.url("url_app", "")
         except Exception:
             pass
-    update_available = bool(latest) and _version_tuple(latest) > _version_tuple(APP_VERSION)
+    update_available = bool(latest) and _version_tuple(latest) > _version_tuple(
+        APP_VERSION
+    )
     return {
         "current": APP_VERSION,
         "latest": latest or APP_VERSION,
@@ -1136,12 +1222,18 @@ def _download_app_update(download_url: str, target_path: Path):
     try:
         with _app_update_lock:
             _app_update_state.update(
-                running=True, progress=0, message="Conectando con GitHub Releases…",
-                error=None, installer_path="", ready=False,
+                running=True,
+                progress=0,
+                message="Conectando con GitHub Releases…",
+                error=None,
+                installer_path="",
+                ready=False,
             )
         with httpx.Client(follow_redirects=True, timeout=180.0) as client:
             with client.stream(
-                "GET", download_url, headers={"User-Agent": f"epub-search/{APP_VERSION}"}
+                "GET",
+                download_url,
+                headers={"User-Agent": f"epub-search/{APP_VERSION}"},
             ) as r:
                 r.raise_for_status()
                 total = int(r.headers.get("content-length") or 0)
@@ -1154,12 +1246,17 @@ def _download_app_update(download_url: str, target_path: Path):
                         now = time.monotonic()
                         if now - last_report >= 0.2 or (total and received >= total):
                             last_report = now
-                            pct = min(100, int(received * 100 / total)) if total > 0 else 0
+                            pct = (
+                                min(100, int(received * 100 / total))
+                                if total > 0
+                                else 0
+                            )
                             mb_done = received / (1024 * 1024)
                             mb_tot = total / (1024 * 1024) if total > 0 else 0
                             msg = (
                                 f"Descargando actualización… {mb_done:.1f} / {mb_tot:.1f} MB"
-                                if total > 0 else f"Descargando actualización… {mb_done:.1f} MB"
+                                if total > 0
+                                else f"Descargando actualización… {mb_done:.1f} MB"
                             )
                             with _app_update_lock:
                                 _app_update_state.update(progress=pct, message=msg)
@@ -1181,7 +1278,10 @@ def _download_app_update(download_url: str, target_path: Path):
         msg = f"{type(e).__name__}: {e}" if str(e) else type(e).__name__
         with _app_update_lock:
             _app_update_state.update(
-                running=False, message=f"Error descargando actualización: {msg}", error=msg, ready=False
+                running=False,
+                message=f"Error descargando actualización: {msg}",
+                error=msg,
+                ready=False,
             )
 
 
@@ -1195,11 +1295,18 @@ def api_app_update_start():
     if not ver.get("update_available") or not ver.get("download_url"):
         raise HTTPException(400, "No hay ninguna actualización disponible")
     import tempfile
+
     target = Path(tempfile.gettempdir()) / f"epub-search-Setup-{ver['latest']}.exe"
     threading.Thread(
         target=_download_app_update, args=(ver["download_url"], target), daemon=True
     ).start()
-    return {"running": True, "progress": 0, "message": "Iniciando descarga…", "ready": False, "error": None}
+    return {
+        "running": True,
+        "progress": 0,
+        "message": "Iniciando descarga…",
+        "ready": False,
+        "error": None,
+    }
 
 
 @app.get("/api/app/update/status")
@@ -1245,6 +1352,7 @@ def api_app_update_install():
 
 # ─── Stats ─────────────────────────────────────────────────────────────
 
+
 @app.get("/api/stats")
 def api_stats():
     conn = db.connect()
@@ -1262,9 +1370,15 @@ _COVERS_DIR = CACHE_DIR / "covers"
 _COVERS_DIR.mkdir(parents=True, exist_ok=True)
 
 _ALLOWED_COVER_HOSTS = {
-    "imgur.com", "i.imgur.com", "images.epublibre.org",
-    "i.postimg.cc", "postimg.cc", "imgz.co",
-    "i.ibb.co", "ibb.co", "mediafire.com",
+    "imgur.com",
+    "i.imgur.com",
+    "images.epublibre.org",
+    "i.postimg.cc",
+    "postimg.cc",
+    "imgz.co",
+    "i.ibb.co",
+    "ibb.co",
+    "mediafire.com",
 }
 
 _cover_http = httpx.Client(
@@ -1369,6 +1483,7 @@ def api_cover(url: str = Query(..., min_length=1)):
 
 
 # ─── Frontend HTML ─────────────────────────────────────────────────────
+
 
 @app.get("/", response_class=HTMLResponse)
 def home():

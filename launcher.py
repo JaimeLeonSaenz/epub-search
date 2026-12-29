@@ -6,6 +6,7 @@
 """
 import multiprocessing
 import os
+import platform
 import socket
 import sys
 import threading
@@ -82,7 +83,7 @@ _mutex_handle = None
 
 def _ensure_single_instance() -> bool:
     """Devuelve True si somos la primera instancia. Si ya existe otra, la trae al frente."""
-    if sys.platform != "win32":
+    if platform.system() != "Windows":
         return True
     global _mutex_handle
     import ctypes
@@ -165,14 +166,16 @@ def main() -> None:
         try:
             import pystray
 
-            def _show_window(icon=None, item=None):
+            def _show_window(_icon=None, _item=None):
+                del _icon, _item
                 try:
                     window.show()
                     window.restore()
                 except Exception:
                     pass
 
-            def _show_downloads(icon=None, item=None):
+            def _show_downloads(_icon=None, _item=None):
+                del _icon, _item
                 _show_window()
                 try:
                     window.evaluate_js(
@@ -181,7 +184,8 @@ def main() -> None:
                 except Exception:
                     pass
 
-            def _quit_app(icon=None, item=None):
+            def _quit_app(_icon=None, _item=None):
+                del _icon, _item
                 quitting["flag"] = True
                 server.should_exit = True
                 try:

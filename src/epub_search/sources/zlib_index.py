@@ -3,7 +3,6 @@ Permite buscar en el catálogo masivo sin límites de API ni rate limiting.
 """
 import json
 import pandas as pd
-import httpx
 from pathlib import Path
 from typing import List
 from ..config import CACHE_DIR

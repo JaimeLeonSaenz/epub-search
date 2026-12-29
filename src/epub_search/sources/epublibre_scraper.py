@@ -128,7 +128,8 @@ def _absolute(url: str) -> str:
     return BASE + "/" + url
 
 
-def _extract_cover(soup: BeautifulSoup, epl_id: str) -> str:
+def _extract_cover(soup: BeautifulSoup, _epl_id: str) -> str:
+    del _epl_id
     """Extrae la URL de la portada con varias estrategias, de más a menos fiable."""
     # 1. og:image meta
     og_img = soup.find("meta", property="og:image")

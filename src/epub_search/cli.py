@@ -1,7 +1,6 @@
 import hashlib
 import io
 import json
-import re
 import shutil
 import subprocess
 import zipfile
@@ -319,7 +318,8 @@ def _download_libgen_book(md5: str, out: Path, title: str):
     except Exception as e:
         console.print(f"[red]Error LibGen: {e}[/red]")
 
-def _download_magnet(magnet: str, out: Path, title: str = ""):
+def _download_magnet(magnet: str, out: Path, _title: str = ""):
+    del _title
     aria2 = shutil.which("aria2c")
     if aria2:
         console.print("[bold]Iniciando descarga con aria2c…[/bold]")
@@ -386,10 +386,11 @@ def find(
     limit: int = typer.Option(10, "--limit", "-n", help="Resultados máximos por fuente"),
     lang: str = typer.Option("es", "--lang", "-l", help="Idioma: es, ca, en, o 'todos'"),
     local: bool = typer.Option(False, "--local", "-L", help="Solo catálogo local (rápido)"),
-    no_zlib: bool = typer.Option(True, "--no-zlib", help="Saltar Z-Library (pausado)"),
+    _no_zlib: bool = typer.Option(True, "--no-zlib", help="Saltar Z-Library (pausado)"),
     no_libgen: bool = typer.Option(False, "--no-libgen", help="Saltar LibGen"),
 ):
     """Búsqueda unificada: local + LibGen. Pregunta qué descargar."""
+    del _no_zlib
     lang_code = None
     if lang.strip().lower() not in ("todos", "all", "*"):
         lang_code = _LANG_MAP.get(lang.strip().lower(), lang.strip().lower()[:2])
@@ -898,8 +899,6 @@ def _dispatch_choice(choice: str):
         ver_detalles_libro()
     elif choice == "12":
             # Abre la web app en segundo plano y luego el navegador
-        import subprocess
-        import sys
         import threading
         import time
         import webbrowser
