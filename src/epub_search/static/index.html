@@ -1170,17 +1170,35 @@
   }
 
   /* ─── Theme ─── */
-  function initTheme() {
-    if (localStorage.getItem('epub-search-theme') === 'dark') document.body.classList.add('dark');
+  function applyTheme(theme) {
+    const isDark = theme === 'dark';
+    document.body.classList.toggle('dark', isDark);
+    try { localStorage.setItem('epub-search-theme', isDark ? 'dark' : 'light'); } catch (e) {}
     updateThemeBtn();
+  }
+  async function initTheme() {
+    try {
+      if (localStorage.getItem('epub-search-theme') === 'dark') document.body.classList.add('dark');
+    } catch (e) {}
+    updateThemeBtn();
+    try {
+      const prefs = await getJSON('/api/preferences');
+      if (prefs && (prefs.theme === 'dark' || prefs.theme === 'light')) {
+        applyTheme(prefs.theme);
+      }
+    } catch (e) {}
   }
   function updateThemeBtn() {
     $('theme-toggle').textContent = document.body.classList.contains('dark') ? '☀ Claro' : '☾ Oscuro';
   }
   function toggleTheme() {
-    document.body.classList.toggle('dark');
-    localStorage.setItem('epub-search-theme', document.body.classList.contains('dark') ? 'dark' : 'light');
-    updateThemeBtn();
+    const next = document.body.classList.contains('dark') ? 'light' : 'dark';
+    applyTheme(next);
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ theme: next }),
+    }).catch(() => {});
   }
 
   /* ─── Navigation ─── */

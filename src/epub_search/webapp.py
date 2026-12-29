@@ -1522,6 +1522,54 @@ def api_cover(url: str = Query(..., min_length=1)):
     )
 
 
+# ─── Preferencias persistentes (tema claro/oscuro, etc.) ───────────────
+
+_PREFS_FILE = CACHE_DIR / "preferences.json"
+_prefs_lock = threading.Lock()
+
+
+def _load_prefs() -> dict:
+    try:
+        if _PREFS_FILE.exists():
+            data = json.loads(_PREFS_FILE.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+    except Exception:
+        pass
+    return {"theme": "light"}
+
+
+def _save_prefs(prefs: dict) -> None:
+    try:
+        _PREFS_FILE.parent.mkdir(parents=True, exist_ok=True)
+        _PREFS_FILE.write_text(
+            json.dumps(prefs, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    except Exception:
+        pass
+
+
+class PreferencesRequest(BaseModel):
+    theme: Optional[str] = None
+
+
+@app.get("/api/preferences")
+def api_get_preferences():
+    with _prefs_lock:
+        prefs = _load_prefs()
+    return {"theme": "dark" if prefs.get("theme") == "dark" else "light"}
+
+
+@app.post("/api/preferences")
+def api_set_preferences(req: PreferencesRequest):
+    with _prefs_lock:
+        prefs = _load_prefs()
+        if req.theme in ("light", "dark"):
+            prefs["theme"] = req.theme
+        _save_prefs(prefs)
+    return {"theme": "dark" if prefs.get("theme") == "dark" else "light"}
+
+
 # ─── Frontend HTML ─────────────────────────────────────────────────────
 
 

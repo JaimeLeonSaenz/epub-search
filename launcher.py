@@ -240,7 +240,9 @@ def main() -> None:
         except Exception:
             pass
 
-        webview.start()
+        webview_storage = CACHE_DIR / "webview_data"
+        webview_storage.mkdir(parents=True, exist_ok=True)
+        webview.start(private_mode=False, storage_path=str(webview_storage))
     except Exception:
         webbrowser.open(url)
         try:
