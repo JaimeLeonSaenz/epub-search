@@ -29,7 +29,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.8"
+APP_VERSION = "0.5.9"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -647,15 +647,54 @@ def api_pick_folder():
     return {"cancelled": False, "path": resolved}
 
 
+def _open_folder_select_windows(target: Path) -> None:
+    """Abre el Explorador de Windows seleccionando el archivo (soporta espacios y comas)."""
+    import ctypes
+    from ctypes import wintypes
+
+    shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+    ole32 = ctypes.WinDLL("ole32", use_last_error=True)
+
+    shell32.ILCreateFromPathW.argtypes = [wintypes.LPCWSTR]
+    shell32.ILCreateFromPathW.restype = ctypes.c_void_p
+    shell32.ILFree.argtypes = [ctypes.c_void_p]
+    shell32.ILFree.restype = None
+    shell32.SHOpenFolderAndSelectItems.argtypes = [
+        ctypes.c_void_p,
+        wintypes.UINT,
+        ctypes.POINTER(ctypes.c_void_p),
+        wintypes.DWORD,
+    ]
+    shell32.SHOpenFolderAndSelectItems.restype = ctypes.c_long
+
+    co_hr = ole32.CoInitialize(None)
+    try:
+        pidl = shell32.ILCreateFromPathW(str(target))
+        if not pidl:
+            raise OSError(f"No se pudo resolver la ruta: {target}")
+        try:
+            hr = shell32.SHOpenFolderAndSelectItems(pidl, 0, None, 0)
+            if hr != 0:
+                raise OSError(f"SHOpenFolderAndSelectItems falló (HRESULT 0x{hr & 0xFFFFFFFF:08X})")
+        finally:
+            shell32.ILFree(pidl)
+    finally:
+        if co_hr in (0, 1):
+            ole32.CoUninitialize()
+
+
 @app.post("/api/open-folder")
 def api_open_folder(req: OpenFolderRequest):
     """Abre el explorador de Windows seleccionando el archivo descargado."""
-    target = Path(req.path)
+    target = Path(req.path).resolve()
     if not target.exists():
         raise HTTPException(404, "El archivo no existe en disco")
     try:
         if sys.platform == "win32":
-            subprocess.Popen(["explorer.exe", f"/select,{target}"])
+            try:
+                _open_folder_select_windows(target)
+            except Exception:
+                subprocess.Popen(f'explorer.exe /select,"{target}"')
         elif sys.platform == "darwin":
             subprocess.Popen(["open", "-R", str(target)])
         else:

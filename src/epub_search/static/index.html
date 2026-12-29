@@ -1055,6 +1055,9 @@
     jobs: [],
     dockDismissed: false,
     dockKnownIds: new Set(),
+    dockHiddenIds: new Set(),
+    dockAutoCloseTimer: null,
+    dockHovered: false,
     selectedBooks: new Map(),
     generosLoaded: false,
     novedadesPage: 1,
@@ -1765,6 +1768,26 @@
     renderDownloadDock(jobs);
   }
 
+  function clearDockAutoClose() {
+    if (state.dockAutoCloseTimer) {
+      clearTimeout(state.dockAutoCloseTimer);
+      state.dockAutoCloseTimer = null;
+    }
+  }
+
+  function scheduleDockAutoClose() {
+    if (state.dockAutoCloseTimer || state.dockHovered || state.dockDismissed) return;
+    state.dockAutoCloseTimer = setTimeout(() => {
+      state.dockAutoCloseTimer = null;
+      const visible = (state.jobs || []).filter(j => !state.dockHiddenIds.has(j.id));
+      const hasActive = visible.some(j => j.status === 'queued' || j.status === 'running');
+      if (!hasActive && !state.dockHovered) {
+        state.dockDismissed = true;
+        $('dl-dock').classList.remove('visible');
+      }
+    }, 6000);
+  }
+
   function renderDownloadDock(jobs) {
     const dock = $('dl-dock');
     const list = $('dl-dock-list');
@@ -1776,33 +1799,46 @@
       if (!state.dockKnownIds.has(j.id)) {
         state.dockKnownIds.add(j.id);
         state.dockDismissed = false;
+        state.dockHiddenIds.delete(j.id);
+        clearDockAutoClose();
       }
     }
 
-    if (!jobs.length || state.dockDismissed) {
+    const visibleJobs = jobs.filter(j => !state.dockHiddenIds.has(j.id));
+    if (!visibleJobs.length || state.dockDismissed) {
+      clearDockAutoClose();
       dock.classList.remove('visible');
       return;
     }
     dock.classList.add('visible');
 
-    const active = jobs.filter(j => j.status === 'queued' || j.status === 'running').length;
-    const done = jobs.filter(j => j.status === 'done').length;
+    const active = visibleJobs.filter(j => j.status === 'queued' || j.status === 'running').length;
+    const done = visibleJobs.filter(j => j.status === 'done').length;
+    const errors = visibleJobs.filter(j => j.status === 'error').length;
     if (active > 0) {
+      clearDockAutoClose();
       label.textContent = `Descargando (${active})`;
       dot.style.background = 'var(--accent)';
       dot.style.animation = 'pulseDot 1.3s ease-in-out infinite';
+    } else if (errors > 0 && done === 0) {
+      label.textContent = `${errors} error${errors === 1 ? '' : 'es'}`;
+      dot.style.background = 'var(--red)';
+      dot.style.animation = 'none';
+      scheduleDockAutoClose();
     } else if (done > 0) {
       label.textContent = `${done} descarga${done === 1 ? '' : 's'} lista${done === 1 ? '' : 's'}`;
       dot.style.background = 'var(--green)';
       dot.style.animation = 'none';
+      scheduleDockAutoClose();
     } else {
-      label.textContent = `Descargas (${jobs.length})`;
+      label.textContent = `Descargas (${visibleJobs.length})`;
       dot.style.background = 'var(--muted)';
       dot.style.animation = 'none';
+      scheduleDockAutoClose();
     }
 
     list.innerHTML = '';
-    for (const job of jobs) {
+    for (const job of visibleJobs) {
       const item = el('div', 'dl-dock-item');
       const row = el('div', 'dl-dock-row');
       const name = el('div', 'dl-dock-name', job.title || '(sin título)');
@@ -1810,6 +1846,8 @@
       row.appendChild(name);
 
       if (job.status === 'done' && job.output_path) {
+        const actions = document.createElement('div');
+        actions.style.cssText = 'display:flex;align-items:center;gap:4px;flex-shrink:0;';
         const openBtn = el('button', 'dl-dock-mini-btn', 'Abrir');
         openBtn.addEventListener('click', async () => {
           try {
@@ -1820,7 +1858,15 @@
             });
           } catch (e) {}
         });
-        row.appendChild(openBtn);
+        actions.appendChild(openBtn);
+        const dismissBtn = el('button', 'dl-dock-mini-btn', '×');
+        dismissBtn.title = 'Cerrar notificación';
+        dismissBtn.addEventListener('click', () => {
+          state.dockHiddenIds.add(job.id);
+          renderDownloadDock(state.jobs || []);
+        });
+        actions.appendChild(dismissBtn);
+        row.appendChild(actions);
       } else if (job.status === 'running' || job.status === 'queued') {
         const xBtn = el('button', 'dl-dock-mini-btn', '×');
         xBtn.title = 'Cancelar descarga';
@@ -1832,6 +1878,14 @@
           } catch (e) { xBtn.disabled = false; }
         });
         row.appendChild(xBtn);
+      } else {
+        const dismissBtn = el('button', 'dl-dock-mini-btn', '×');
+        dismissBtn.title = 'Cerrar notificación';
+        dismissBtn.addEventListener('click', () => {
+          state.dockHiddenIds.add(job.id);
+          renderDownloadDock(state.jobs || []);
+        });
+        row.appendChild(dismissBtn);
       }
       item.appendChild(row);
 
@@ -2052,8 +2106,19 @@
       $('dl-dock-min').textContent = dock.classList.contains('minimized') ? '▢' : '—';
     });
     $('dl-dock-close').addEventListener('click', () => {
+      clearDockAutoClose();
       state.dockDismissed = true;
       $('dl-dock').classList.remove('visible');
+    });
+    $('dl-dock').addEventListener('mouseenter', () => {
+      state.dockHovered = true;
+      clearDockAutoClose();
+    });
+    $('dl-dock').addEventListener('mouseleave', () => {
+      state.dockHovered = false;
+      const visible = (state.jobs || []).filter(j => !state.dockHiddenIds.has(j.id));
+      const hasActive = visible.some(j => j.status === 'queued' || j.status === 'running');
+      if (visible.length && !hasActive) scheduleDockAutoClose();
     });
     $('book-modal-close').addEventListener('click', () => closeModal('book-modal'));
     $('book-modal').addEventListener('click', e => { if (e.target === $('book-modal')) closeModal('book-modal'); });
