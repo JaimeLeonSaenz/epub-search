@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.11"
+APP_VERSION = "0.5.12"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -1549,15 +1549,46 @@ def _save_prefs(prefs: dict) -> None:
         pass
 
 
+_ALLOWED_FONTS = {
+    "system",
+    "arial",
+    "calibri",
+    "verdana",
+    "tahoma",
+    "trebuchet",
+    "georgia",
+    "times",
+    "garamond",
+    "courier",
+}
+_HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _normalize_prefs_response(prefs: dict) -> dict:
+    accent = prefs.get("accent")
+    if not (isinstance(accent, str) and _HEX_COLOR_RE.match(accent)):
+        accent = ""
+    font = prefs.get("font")
+    if font not in _ALLOWED_FONTS:
+        font = "system"
+    return {
+        "theme": "dark" if prefs.get("theme") == "dark" else "light",
+        "accent": accent.lower(),
+        "font": font,
+    }
+
+
 class PreferencesRequest(BaseModel):
     theme: Optional[str] = None
+    accent: Optional[str] = None
+    font: Optional[str] = None
 
 
 @app.get("/api/preferences")
 def api_get_preferences():
     with _prefs_lock:
         prefs = _load_prefs()
-    return {"theme": "dark" if prefs.get("theme") == "dark" else "light"}
+    return _normalize_prefs_response(prefs)
 
 
 @app.post("/api/preferences")
@@ -1566,8 +1597,16 @@ def api_set_preferences(req: PreferencesRequest):
         prefs = _load_prefs()
         if req.theme in ("light", "dark"):
             prefs["theme"] = req.theme
+        if req.accent is not None:
+            val = req.accent.strip()
+            if val == "":
+                prefs.pop("accent", None)
+            elif _HEX_COLOR_RE.match(val):
+                prefs["accent"] = val.lower()
+        if req.font is not None and req.font in _ALLOWED_FONTS:
+            prefs["font"] = req.font
         _save_prefs(prefs)
-    return {"theme": "dark" if prefs.get("theme") == "dark" else "light"}
+    return _normalize_prefs_response(prefs)
 
 
 # ─── Frontend HTML ─────────────────────────────────────────────────────

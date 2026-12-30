@@ -18,6 +18,7 @@
     --accent: #1d4ed8;
     --accent-hover: #1e40af;
     --accent-soft: #eff6ff;
+    --accent-fg: #ffffff;
     --green: #059669;
     --green-soft: #ecfdf5;
     --amber: #d97706;
@@ -42,6 +43,7 @@
     --accent: #3b82f6;
     --accent-hover: #2563eb;
     --accent-soft: rgba(59, 130, 246, 0.14);
+    --accent-fg: #ffffff;
     --green: #10b981;
     --green-soft: rgba(16, 185, 129, 0.14);
     --amber: #f59e0b;
@@ -100,7 +102,7 @@
   .brand { display: flex; align-items: center; gap: 10px; cursor: pointer; user-select: none; flex-shrink: 0; }
   .brand-mark {
     width: 34px; height: 34px; border-radius: 9px;
-    background: var(--accent); color: #fff;
+    background: var(--accent); color: var(--accent-fg);
     display: flex; align-items: center; justify-content: center;
     font-weight: 800; font-size: 13px; letter-spacing: -0.03em;
   }
@@ -163,7 +165,7 @@
   .search-shell.is-home #query { height: 54px; font-size: 16px; border-radius: 14px; box-shadow: var(--shadow-md); }
   #query:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
   .btn-primary {
-    background: var(--accent); color: #fff; border: none; border-radius: 12px;
+    background: var(--accent); color: var(--accent-fg); border: none; border-radius: 12px;
     padding: 0 22px; height: 48px; font-family: inherit; font-size: 14px;
     font-weight: 700; cursor: pointer; white-space: nowrap; transition: background .15s;
   }
@@ -327,7 +329,7 @@
   }
   .book-card-actions { display: flex; flex-direction: column; justify-content: center; gap: 8px; flex-shrink: 0; width: 132px; }
   .btn-download {
-    background: var(--accent); color: #fff; border: none; border-radius: 8px;
+    background: var(--accent); color: var(--accent-fg); border: none; border-radius: 8px;
     padding: 9px 14px; font-family: inherit; font-size: 12.5px; font-weight: 700;
     cursor: pointer; width: 100%; text-align: center; transition: background .15s;
   }
@@ -373,7 +375,7 @@
     font-family: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
   }
   .pagination button:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
-  .pagination button.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .pagination button.active { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
   .pagination button:disabled { opacity: .45; cursor: not-allowed; }
 
   /* ─── Modals ─── */
@@ -729,6 +731,85 @@
   .batch-count { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; }
   .batch-bar .btn-primary { height: 34px; padding: 0 16px; border-radius: 999px; font-size: 12.5px; }
   .batch-bar .btn-secondary { border-radius: 999px; padding: 6px 12px; }
+
+  /* ─── Appearance customization ─── */
+  .appearance-btn { display: inline-flex; align-items: center; gap: 7px; }
+  .appearance-dot {
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--accent); border: 1.5px solid rgba(255, 255, 255, .45);
+    box-shadow: 0 0 0 1px var(--border-strong); flex-shrink: 0;
+  }
+  .ap-section { margin-bottom: 18px; }
+  .ap-label {
+    font-size: 11px; font-weight: 800; letter-spacing: .07em;
+    text-transform: uppercase; color: var(--muted); margin-bottom: 9px;
+  }
+  .ap-color-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ap-color-picker {
+    width: 44px; height: 38px; padding: 2px; border-radius: 9px;
+    border: 1px solid var(--border-strong); background: var(--surface-2);
+    cursor: pointer; flex-shrink: 0;
+  }
+  .ap-color-picker::-webkit-color-swatch-wrapper { padding: 0; }
+  .ap-color-picker::-webkit-color-swatch { border: none; border-radius: 6px; }
+  .ap-hex-input {
+    width: 118px; height: 38px; padding: 0 11px; border-radius: 9px;
+    border: 1px solid var(--border-strong); background: var(--surface-2);
+    color: var(--text); font-family: var(--mono); font-size: 13px;
+    font-weight: 600; outline: none; text-transform: lowercase;
+  }
+  .ap-hex-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+  .ap-hex-input.invalid { border-color: var(--red); }
+  .ap-swatches { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin-left: auto; }
+  .ap-swatch {
+    width: 24px; height: 24px; border-radius: 50%; border: 2px solid transparent;
+    cursor: pointer; padding: 0; transition: transform .12s, box-shadow .12s;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .15);
+  }
+  .ap-swatch:hover { transform: scale(1.14); }
+  .ap-swatch.active { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--text); }
+  .ap-hue-wrap { margin-top: 12px; }
+  .ap-hue-slider {
+    -webkit-appearance: none; appearance: none; width: 100%; height: 14px;
+    border-radius: 999px; outline: none; cursor: pointer;
+    background: linear-gradient(to right,
+      #ef4444 0%, #f59e0b 16%, #eab308 24%, #22c55e 34%,
+      #06b6d4 50%, #3b82f6 66%, #8b5cf6 80%, #ec4899 92%, #ef4444 100%);
+    border: 1px solid var(--border-strong);
+  }
+  .ap-hue-slider::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 20px; height: 20px; border-radius: 50%;
+    background: var(--accent); border: 3px solid #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, .45); cursor: pointer;
+  }
+  .ap-hue-hint { font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .ap-font-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  }
+  @media (max-width: 520px) { .ap-font-grid { grid-template-columns: 1fr; } }
+  .ap-font-opt {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--surface-2); border: 1.5px solid var(--border);
+    border-radius: 9px; padding: 9px 12px; cursor: pointer; text-align: left;
+    color: var(--text); transition: border-color .15s, background .15s;
+  }
+  .ap-font-opt:hover { border-color: var(--border-strong); }
+  .ap-font-opt.active { border-color: var(--accent); background: var(--accent-soft); }
+  .ap-font-name { font-size: 13.5px; font-weight: 700; }
+  .ap-font-sample { font-size: 12px; color: var(--muted); }
+  .ap-preview {
+    background: var(--surface-2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; display: flex;
+    align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .ap-preview-title { font-size: 14px; font-weight: 700; color: var(--text); }
+  .ap-preview-sub { font-size: 12px; color: var(--muted); }
+  .ap-preview-btn {
+    background: var(--accent); color: var(--accent-fg); border: none;
+    border-radius: 8px; padding: 7px 14px; font-family: inherit;
+    font-size: 12px; font-weight: 700; flex-shrink: 0; pointer-events: none;
+  }
 </style>
 </head>
 <body>
@@ -737,7 +818,7 @@
   <header class="topnav">
     <div class="topnav-inner">
       <div class="brand" id="brand-home" title="Ir al inicio">
-        <div class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M12 18c0-2.6 2.1-4.5 4.7-4.5H32v37H16.7C14.1 50.5 12 48.6 12 46V18zm40 0c0-2.6-2.1-4.5-4.7-4.5H32v37h15.3c2.6 0 4.7-1.9 4.7-4.5V18z" fill="none" stroke="#ffffff" stroke-width="5" stroke-linejoin="round"/><line x1="32" y1="13.5" x2="32" y2="50.5" stroke="#ffffff" stroke-width="5"/></svg></div>
+        <div class="brand-mark"><svg viewBox="0 0 64 64" width="20" height="20" aria-hidden="true"><path d="M12 18c0-2.6 2.1-4.5 4.7-4.5H32v37H16.7C14.1 50.5 12 48.6 12 46V18zm40 0c0-2.6-2.1-4.5-4.7-4.5H32v37h15.3c2.6 0 4.7-1.9 4.7-4.5V18z" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round"/><line x1="32" y1="13.5" x2="32" y2="50.5" stroke="currentColor" stroke-width="5"/></svg></div>
         <span class="brand-name">epub-search</span>
       </div>
       <nav class="nav-links">
@@ -748,6 +829,7 @@
       </nav>
       <div class="topnav-right">
         <button class="icon-btn" id="btn-update-db" title="Actualizar catálogo local desde EpubLibre">↻ Actualizar</button>
+        <button class="icon-btn appearance-btn" id="btn-appearance" title="Personalizar color y tipografía"><span class="appearance-dot" aria-hidden="true"></span><span>Apariencia</span></button>
         <button class="icon-btn" id="theme-toggle" title="Cambiar tema">☾ Oscuro</button>
       </div>
     </div>
@@ -782,7 +864,7 @@
           <div class="home-stats">
             <div class="home-stat" data-go="novedades">
               <div class="home-stat-num" id="stat-total">—</div>
-              <div class="home-stat-label">Libros locales · ver novedades</div>
+              <div class="home-stat-label">Libros locales</div>
             </div>
             <div class="home-stat" data-go="generos">
               <div class="home-stat-num" id="stat-generos">—</div>
@@ -1057,6 +1139,57 @@
     <button class="btn-primary" id="batch-download">⬇ Descargar seleccionados</button>
   </div>
 
+  <!-- Modal de personalización (color y tipografía) -->
+  <div class="modal-backdrop" id="appearance-modal">
+    <div class="modal-card" style="max-width:520px;">
+      <button class="modal-close" id="appearance-modal-close" title="Cerrar">×</button>
+      <div class="modal-title" style="margin-bottom:4px;">Apariencia</div>
+      <div class="modal-author" style="margin-bottom:18px;">Elige tu color de acento y la tipografía de la interfaz.</div>
+
+      <div class="ap-section">
+        <div class="ap-label">Colorimetría / Color de acento</div>
+        <div class="ap-color-row">
+          <input type="color" class="ap-color-picker" id="ap-color-picker" value="#1d4ed8" title="Selector libre de color">
+          <input type="text" class="ap-hex-input" id="ap-hex-input" value="#1d4ed8" maxlength="7" spellcheck="false" autocomplete="off" placeholder="#1d4ed8" aria-label="Código hexadecimal">
+          <div class="ap-swatches" id="ap-swatches">
+            <button type="button" class="ap-swatch" data-hex="#1d4ed8" style="background:#1d4ed8;" title="Azul"></button>
+            <button type="button" class="ap-swatch" data-hex="#4f46e5" style="background:#4f46e5;" title="Índigo"></button>
+            <button type="button" class="ap-swatch" data-hex="#7c3aed" style="background:#7c3aed;" title="Violeta"></button>
+            <button type="button" class="ap-swatch" data-hex="#059669" style="background:#059669;" title="Esmeralda"></button>
+            <button type="button" class="ap-swatch" data-hex="#d97706" style="background:#d97706;" title="Ámbar"></button>
+            <button type="button" class="ap-swatch" data-hex="#e11d48" style="background:#e11d48;" title="Carmesí"></button>
+            <button type="button" class="ap-swatch" data-hex="#475569" style="background:#475569;" title="Grafito"></button>
+          </div>
+        </div>
+        <div class="ap-hue-wrap">
+          <input type="range" class="ap-hue-slider" id="ap-hue-slider" min="0" max="360" value="224" aria-label="Selector de matiz">
+          <div class="ap-hue-hint">Desliza el espectro, usa el recuadro de color o escribe un código hexadecimal (ej. #0ea5e9).</div>
+        </div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-label">Tipografía</div>
+        <div class="ap-font-grid" id="ap-font-grid"></div>
+      </div>
+
+      <div class="ap-section" style="margin-bottom:16px;">
+        <div class="ap-label">Vista previa</div>
+        <div class="ap-preview">
+          <div style="min-width:0;">
+            <div class="ap-preview-title">El Aleph — Jorge Luis Borges</div>
+            <div class="ap-preview-sub">ES · EPUB · 74,805 libros locales</div>
+          </div>
+          <button type="button" class="ap-preview-btn">Descargar</button>
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn-secondary" id="appearance-reset">Restablecer</button>
+        <button class="btn-primary" id="appearance-done" style="height:38px;padding:0 18px;border-radius:9px;">Listo</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal de nueva versión / novedades -->
   <div class="modal-backdrop" id="release-modal">
     <div class="modal-card" style="max-width:520px;">
@@ -1099,7 +1232,7 @@
   const LABELS = { local: 'EpubLibre', epublibre: 'EpubLibre', libgen: 'LibGen' };
   const LANG_LABELS = { es: 'ES', ca: 'CA', en: 'EN', fr: 'FR', de: 'DE', gl: 'GL', it: 'IT', eo: 'EO', eu: 'EU', pt: 'PT', sv: 'SV', zh: 'ZH' };
 
-  function fmtNum(n) { try { return Number(n || 0).toLocaleString('es-ES'); } catch (e) { return String(n || 0); } }
+  function fmtNum(n) { try { return Number(n || 0).toLocaleString('en-US'); } catch (e) { return String(n || 0); } }
   function el(tag, cls, text) {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
@@ -1170,21 +1303,182 @@
   }
 
   /* ─── Theme ─── */
+  /* ─── Appearance (theme, color accent, font) ─── */
+  const FONTS = [
+    { key: 'system', name: 'Sistema', sample: 'Segoe UI', stack: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif' },
+    { key: 'arial', name: 'Arial', sample: 'Sans clásica', stack: 'Arial, Helvetica, sans-serif' },
+    { key: 'calibri', name: 'Calibri', sample: 'Suave', stack: 'Calibri, "Segoe UI", Arial, sans-serif' },
+    { key: 'verdana', name: 'Verdana', sample: 'Amplia', stack: 'Verdana, Geneva, sans-serif' },
+    { key: 'tahoma', name: 'Tahoma', sample: 'Compacta', stack: 'Tahoma, Geneva, sans-serif' },
+    { key: 'trebuchet', name: 'Trebuchet MS', sample: 'Humanista', stack: '"Trebuchet MS", Helvetica, sans-serif' },
+    { key: 'georgia', name: 'Georgia', sample: 'Editorial', stack: 'Georgia, "Times New Roman", serif' },
+    { key: 'times', name: 'Times New Roman', sample: 'Serif clásica', stack: '"Times New Roman", Times, serif' },
+    { key: 'garamond', name: 'Garamond', sample: 'Literaria', stack: 'Garamond, "Palatino Linotype", Georgia, serif' },
+    { key: 'courier', name: 'Courier New', sample: 'Mono', stack: '"Courier New", Courier, monospace' },
+  ];
+  const FONT_MAP = Object.fromEntries(FONTS.map(f => [f.key, f]));
+  const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+  const appearanceState = { accent: '', font: 'system' };
+
+  function hexToRgb(hex) {
+    const clean = hex.replace('#', '');
+    return {
+      r: parseInt(clean.slice(0, 2), 16),
+      g: parseInt(clean.slice(2, 4), 16),
+      b: parseInt(clean.slice(4, 6), 16),
+    };
+  }
+  function rgbToHex(r, g, b) {
+    const to = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+    return '#' + to(r) + to(g) + to(b);
+  }
+  function hslToHex(h, s, l) {
+    s /= 100; l /= 100;
+    const k = n => (n + h / 30) % 12;
+    const a = s * Math.min(l, 1 - l);
+    const f = n => l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return rgbToHex(f(0) * 255, f(8) * 255, f(4) * 255);
+  }
+  function rgbToHue(r, g, b) {
+    r /= 255; g /= 255; b /= 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (d === 0) return 0;
+    let h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = Math.round(h * 60);
+    return h < 0 ? h + 360 : h;
+  }
+  function shiftHex(hex, amount) {
+    const { r, g, b } = hexToRgb(hex);
+    return rgbToHex(r + amount, g + amount, b + amount);
+  }
+  function contrastFg(hex) {
+    const { r, g, b } = hexToRgb(hex);
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    return lum > 0.62 ? '#0f172a' : '#ffffff';
+  }
+  function normalizeHexInput(raw) {
+    let s = String(raw || '').trim().toLowerCase();
+    if (!s) return '';
+    if (!s.startsWith('#')) s = '#' + s;
+    if (/^#[0-9a-f]{3}$/.test(s)) {
+      s = '#' + s[1] + s[1] + s[2] + s[2] + s[3] + s[3];
+    }
+    return HEX_RE.test(s) ? s : null;
+  }
+  function defaultAccentForTheme() {
+    return document.body.classList.contains('dark') ? '#3b82f6' : '#1d4ed8';
+  }
+  function applyAccent(hex) {
+    const valid = hex && HEX_RE.test(hex) ? hex.toLowerCase() : '';
+    appearanceState.accent = valid;
+    const target = document.body;
+    if (!valid) {
+      target.style.removeProperty('--accent');
+      target.style.removeProperty('--accent-hover');
+      target.style.removeProperty('--accent-soft');
+      target.style.removeProperty('--accent-fg');
+    } else {
+      const isDark = document.body.classList.contains('dark');
+      const { r, g, b } = hexToRgb(valid);
+      target.style.setProperty('--accent', valid);
+      target.style.setProperty('--accent-hover', shiftHex(valid, isDark ? 18 : -22));
+      target.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, ${isDark ? 0.18 : 0.12})`);
+      target.style.setProperty('--accent-fg', contrastFg(valid));
+    }
+    try { localStorage.setItem('epub-search-accent', valid); } catch (e) {}
+    syncAppearanceControls();
+  }
+  function applyFont(key) {
+    const font = FONT_MAP[key] || FONT_MAP.system;
+    appearanceState.font = font.key;
+    document.body.style.setProperty('--font', font.stack);
+    try { localStorage.setItem('epub-search-font', font.key); } catch (e) {}
+    document.querySelectorAll('.ap-font-opt').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.font === font.key);
+    });
+  }
+  function syncAppearanceControls() {
+    const effective = appearanceState.accent || defaultAccentForTheme();
+    const picker = $('ap-color-picker');
+    const hexInput = $('ap-hex-input');
+    const hueSlider = $('ap-hue-slider');
+    if (picker) picker.value = effective;
+    if (hexInput && document.activeElement !== hexInput) {
+      hexInput.value = effective;
+      hexInput.classList.remove('invalid');
+    }
+    if (hueSlider) {
+      const { r, g, b } = hexToRgb(effective);
+      hueSlider.value = String(rgbToHue(r, g, b));
+    }
+    document.querySelectorAll('.ap-swatch').forEach(sw => {
+      sw.classList.toggle('active', sw.dataset.hex.toLowerCase() === effective.toLowerCase());
+    });
+  }
+  function savePreferences(patch) {
+    fetch('/api/preferences', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+    }).catch(() => {});
+  }
+  function buildFontGrid() {
+    const grid = $('ap-font-grid');
+    if (!grid || grid.children.length) return;
+    for (const f of FONTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'ap-font-opt';
+      btn.dataset.font = f.key;
+      btn.style.fontFamily = f.stack;
+      const name = el('span', 'ap-font-name', f.name);
+      const sample = el('span', 'ap-font-sample', f.sample);
+      btn.appendChild(name);
+      btn.appendChild(sample);
+      btn.addEventListener('click', () => {
+        applyFont(f.key);
+        savePreferences({ font: f.key });
+      });
+      grid.appendChild(btn);
+    }
+  }
+  function openAppearanceModal() {
+    buildFontGrid();
+    syncAppearanceControls();
+    applyFont(appearanceState.font);
+    const m = $('appearance-modal');
+    if (!m) return;
+    m.classList.remove('closing');
+    m.classList.add('open');
+  }
+
   function applyTheme(theme) {
     const isDark = theme === 'dark';
     document.body.classList.toggle('dark', isDark);
     try { localStorage.setItem('epub-search-theme', isDark ? 'dark' : 'light'); } catch (e) {}
+    applyAccent(appearanceState.accent);
     updateThemeBtn();
   }
   async function initTheme() {
     try {
       if (localStorage.getItem('epub-search-theme') === 'dark') document.body.classList.add('dark');
+      const savedAccent = localStorage.getItem('epub-search-accent') || '';
+      const savedFont = localStorage.getItem('epub-search-font') || 'system';
+      applyAccent(savedAccent);
+      applyFont(savedFont);
     } catch (e) {}
     updateThemeBtn();
     try {
       const prefs = await getJSON('/api/preferences');
-      if (prefs && (prefs.theme === 'dark' || prefs.theme === 'light')) {
-        applyTheme(prefs.theme);
+      if (prefs) {
+        if (prefs.theme === 'dark' || prefs.theme === 'light') {
+          document.body.classList.toggle('dark', prefs.theme === 'dark');
+          try { localStorage.setItem('epub-search-theme', prefs.theme); } catch (e) {}
+        }
+        if (typeof prefs.accent === 'string') applyAccent(prefs.accent);
+        if (typeof prefs.font === 'string') applyFont(prefs.font);
+        updateThemeBtn();
       }
     } catch (e) {}
   }
@@ -1194,11 +1488,7 @@
   function toggleTheme() {
     const next = document.body.classList.contains('dark') ? 'light' : 'dark';
     applyTheme(next);
-    fetch('/api/preferences', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ theme: next }),
-    }).catch(() => {});
+    savePreferences({ theme: next });
   }
 
   /* ─── Navigation ─── */
@@ -2212,6 +2502,55 @@
     });
     $('batch-download').addEventListener('click', downloadSelectedBatch);
     $('btn-update-db').addEventListener('click', startCatalogUpdate);
+    $('btn-appearance').addEventListener('click', openAppearanceModal);
+    $('appearance-modal-close').addEventListener('click', () => closeModal('appearance-modal'));
+    $('appearance-done').addEventListener('click', () => closeModal('appearance-modal'));
+    $('appearance-modal').addEventListener('click', e => { if (e.target === $('appearance-modal')) closeModal('appearance-modal'); });
+    $('appearance-reset').addEventListener('click', () => {
+      applyAccent('');
+      applyFont('system');
+      savePreferences({ accent: '', font: 'system' });
+    });
+    let accentSaveTimer = null;
+    const debouncedSaveAccent = hex => {
+      clearTimeout(accentSaveTimer);
+      accentSaveTimer = setTimeout(() => savePreferences({ accent: hex }), 180);
+    };
+    $('ap-color-picker').addEventListener('input', e => {
+      const hex = e.target.value;
+      applyAccent(hex);
+      debouncedSaveAccent(hex);
+    });
+    $('ap-hue-slider').addEventListener('input', e => {
+      const isDark = document.body.classList.contains('dark');
+      const hex = hslToHex(Number(e.target.value), isDark ? 82 : 76, isDark ? 58 : 46);
+      applyAccent(hex);
+      debouncedSaveAccent(hex);
+    });
+    $('ap-hex-input').addEventListener('input', e => {
+      const norm = normalizeHexInput(e.target.value);
+      if (norm === null) {
+        e.target.classList.add('invalid');
+        return;
+      }
+      e.target.classList.remove('invalid');
+      if (norm) {
+        applyAccent(norm);
+        debouncedSaveAccent(norm);
+      }
+    });
+    $('ap-hex-input').addEventListener('blur', e => {
+      const norm = normalizeHexInput(e.target.value);
+      if (norm) e.target.value = norm;
+      else syncAppearanceControls();
+    });
+    document.querySelectorAll('.ap-swatch').forEach(sw => {
+      sw.addEventListener('click', () => {
+        const hex = sw.dataset.hex;
+        applyAccent(hex);
+        savePreferences({ accent: hex });
+      });
+    });
     $('theme-toggle').addEventListener('click', toggleTheme);
     $('brand-home').addEventListener('click', goHome);
     $('search-btn').addEventListener('click', doSearch);
@@ -2276,6 +2615,7 @@
         closeModal('book-modal');
         closeModal('update-modal');
         closeModal('release-modal');
+        closeModal('appearance-modal');
       }
     });
   }
