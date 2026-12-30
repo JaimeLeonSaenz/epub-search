@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.6.4"
+APP_VERSION = "0.6.5"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -1375,13 +1375,18 @@ def api_downloads():
 
 
 @app.post("/api/downloads/clear")
-def api_downloads_clear():
-    """Elimina las descargas completadas, con error o canceladas (memoria e historial)."""
+def api_downloads_clear(scope: str = Query("all")):
+    """Elimina descargas completadas, con error o todas (memoria e historial)."""
+    s = (scope or "all").strip().lower()
+    if s == "done":
+        statuses = ("done",)
+    elif s == "error":
+        statuses = ("error", "cancelled")
+    else:
+        statuses = ("done", "error", "cancelled")
     with _jobs_lock:
         to_remove = [
-            jid
-            for jid, job in _jobs.items()
-            if job.get("status") in ("done", "error", "cancelled")
+            jid for jid, job in _jobs.items() if job.get("status") in statuses
         ]
         for jid in to_remove:
             _jobs.pop(jid, None)
@@ -1390,7 +1395,11 @@ def api_downloads_clear():
     try:
         conn = db.connect()
         try:
-            cur = conn.execute("DELETE FROM download_history")
+            placeholders = ",".join("?" for _ in statuses)
+            cur = conn.execute(
+                f"DELETE FROM download_history WHERE status IN ({placeholders})",
+                statuses,
+            )
             removed_db = cur.rowcount or 0
             conn.commit()
         finally:
@@ -1928,6 +1937,7 @@ _ALLOWED_FONTS = {
     "garamond",
     "courier",
 }
+_ALLOWED_FONT_SIZES = {"compact", "normal", "large"}
 _HEX_COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
@@ -1938,10 +1948,14 @@ def _normalize_prefs_response(prefs: dict) -> dict:
     font = prefs.get("font")
     if font not in _ALLOWED_FONTS:
         font = "system"
+    font_size = prefs.get("font_size")
+    if font_size not in _ALLOWED_FONT_SIZES:
+        font_size = "normal"
     return {
         "theme": "dark" if prefs.get("theme") == "dark" else "light",
         "accent": accent.lower(),
         "font": font,
+        "font_size": font_size,
     }
 
 
@@ -1949,6 +1963,7 @@ class PreferencesRequest(BaseModel):
     theme: Optional[str] = None
     accent: Optional[str] = None
     font: Optional[str] = None
+    font_size: Optional[str] = None
 
 
 @app.get("/api/preferences")
@@ -1972,6 +1987,8 @@ def api_set_preferences(req: PreferencesRequest):
                 prefs["accent"] = val.lower()
         if req.font is not None and req.font in _ALLOWED_FONTS:
             prefs["font"] = req.font
+        if req.font_size is not None and req.font_size in _ALLOWED_FONT_SIZES:
+            prefs["font_size"] = req.font_size
         _save_prefs(prefs)
     return _normalize_prefs_response(prefs)
 

@@ -1005,7 +1005,7 @@
       </nav>
       <div class="topnav-right">
         <button class="icon-btn" id="btn-update-db" title="Actualizar catálogo local desde EpubLibre">↻ Actualizar</button>
-        <button class="icon-btn appearance-btn" id="btn-appearance" title="Ajustes de apariencia y descargas"><span class="appearance-dot" aria-hidden="true"></span><span>Ajustes</span></button>
+        <button class="icon-btn appearance-btn" id="btn-appearance" title="Ajustes de apariencia y descargas"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg><span>Ajustes</span></button>
         <button class="icon-btn" id="theme-toggle" title="Cambiar tema">☾ Oscuro</button>
       </div>
     </div>
@@ -1103,6 +1103,10 @@
                 <option value="direct">Descarga directa (LibGen)</option>
               </select>
             </div>
+            <label class="ap-toggle-row" for="search-hide-downloaded" style="margin-top:2px;padding:7px 10px;font-size:12px;">
+              <span>Ocultar ya descargados</span>
+              <input type="checkbox" id="search-hide-downloaded">
+            </label>
             <div class="filter-field">
               <label for="search-source">Source</label>
               <select class="select" id="search-source">
@@ -1156,6 +1160,10 @@
               <option value="100">100 por página</option>
             </select>
           </div>
+          <label class="ap-toggle-row" for="novedades-hide-downloaded" style="margin-top:2px;padding:7px 10px;font-size:12px;">
+            <span>Ocultar ya descargados</span>
+            <input type="checkbox" id="novedades-hide-downloaded">
+          </label>
         </aside>
         <div class="results-main">
           <div class="section-head">
@@ -1239,7 +1247,11 @@
           <div class="section-title">Descargas</div>
           <div class="section-meta" id="downloads-meta">0 descargas en esta sesión</div>
         </div>
-        <button class="btn-secondary" id="btn-clear-downloads">Limpiar completadas</button>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          <button class="btn-secondary" id="btn-clear-failed">Limpiar fallidas</button>
+          <button class="btn-secondary" id="btn-clear-done">Limpiar completadas</button>
+          <button class="btn-secondary" id="btn-clear-downloads">Limpiar todo</button>
+        </div>
       </div>
       <div class="table-card">
         <table class="data-table">
@@ -1385,6 +1397,15 @@
       <div class="ap-section">
         <div class="ap-label">Tipografía</div>
         <div class="ap-font-grid" id="ap-font-grid"></div>
+      </div>
+
+      <div class="ap-section">
+        <div class="ap-label">Tamaño de texto</div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;" id="ap-size-group">
+          <button type="button" class="ap-font-opt" data-size="compact" style="justify-content:center;"><span class="ap-font-name" style="font-size:12.5px;">Compacto</span></button>
+          <button type="button" class="ap-font-opt" data-size="normal" style="justify-content:center;"><span class="ap-font-name" style="font-size:13.5px;">Normal</span></button>
+          <button type="button" class="ap-font-opt" data-size="large" style="justify-content:center;"><span class="ap-font-name" style="font-size:15px;">Grande</span></button>
+        </div>
       </div>
 
       <div class="ap-section" style="margin-bottom:16px;">
@@ -1558,7 +1579,18 @@
   const FONT_MAP = Object.fromEntries(FONTS.map(f => [f.key, f]));
   const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
-  const appearanceState = { accent: '', font: 'system' };
+  const appearanceState = { accent: '', font: 'system', fontSize: 'normal' };
+  const FONT_SIZES = { compact: '13px', normal: '14px', large: '15.5px' };
+
+  function applyFontSize(key) {
+    const k = FONT_SIZES[key] ? key : 'normal';
+    appearanceState.fontSize = k;
+    document.body.style.fontSize = FONT_SIZES[k];
+    try { localStorage.setItem('epub-search-font-size', k); } catch (e) {}
+    document.querySelectorAll('#ap-size-group .ap-font-opt').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.size === k);
+    });
+  }
 
   function hexToRgb(hex) {
     const clean = hex.replace('#', '');
@@ -1964,8 +1996,10 @@
       if (localStorage.getItem('epub-search-theme') === 'dark') document.body.classList.add('dark');
       const savedAccent = localStorage.getItem('epub-search-accent') || '';
       const savedFont = localStorage.getItem('epub-search-font') || 'system';
+      const savedSize = localStorage.getItem('epub-search-font-size') || 'normal';
       applyAccent(savedAccent);
       applyFont(savedFont);
+      applyFontSize(savedSize);
     } catch (e) {}
     updateThemeBtn();
     try {
@@ -1977,6 +2011,7 @@
         }
         if (typeof prefs.accent === 'string') applyAccent(prefs.accent);
         if (typeof prefs.font === 'string') applyFont(prefs.font);
+        if (typeof prefs.font_size === 'string') applyFontSize(prefs.font_size);
         updateThemeBtn();
       }
     } catch (e) {}
@@ -2749,7 +2784,13 @@
       if (!merged.length) {
         list.appendChild(el('div', 'book-list-empty' + (errors.length ? ' error-cell' : ''), errors.length ? errors.join(' · ') : 'Sin resultados. Prueba con otras palabras o filtros.'));
       } else {
-        for (const book of merged) list.appendChild(buildBookCard(book));
+        const hideDl = Boolean($('search-hide-downloaded') && $('search-hide-downloaded').checked);
+        const visibleMerged = hideDl ? merged.filter(b => !state.downloadedKeys.has(bookKey(b))) : merged;
+        if (!visibleMerged.length) {
+          list.appendChild(el('div', 'book-list-empty', hideDl ? 'Todos los resultados ya fueron descargados.' : 'Sin resultados.'));
+        } else {
+          for (const book of visibleMerged) list.appendChild(buildBookCard(book));
+        }
       }
     } catch (e) {
       list.innerHTML = '';
@@ -2954,8 +2995,10 @@
       const data = await getJSON('/api/novedades?' + params.toString());
       $('novedades-meta').textContent = fmtNum(data.total) + ' libros · Página ' + page + ' de ' + data.total_paginas;
       list.innerHTML = '';
-      if (!data.libros.length) { list.appendChild(el('div', 'book-list-empty', 'No hay novedades con esos filtros.')); return; }
-      for (const l of data.libros) list.appendChild(buildBookCard(Object.assign({ source: 'epublibre' }, l)));
+      const hideDl = Boolean($('novedades-hide-downloaded') && $('novedades-hide-downloaded').checked);
+      const visibleNov = hideDl ? data.libros.filter(l => !state.downloadedKeys.has('epublibre:' + String(l.source_id || ''))) : data.libros;
+      if (!visibleNov.length) { list.appendChild(el('div', 'book-list-empty', hideDl ? 'Todos los libros de esta página ya fueron descargados.' : 'No hay novedades con esos filtros.')); return; }
+      for (const l of visibleNov) list.appendChild(buildBookCard(Object.assign({ source: 'epublibre' }, l)));
       renderPaginationBar(pag, page, data.total_paginas, loadNovedades);
     } catch (e) {
       list.innerHTML = '';
@@ -3145,6 +3188,19 @@
           if (job.eta) parts.push('ETA ' + job.eta);
           else if (pct === 0 && job.status_text) parts.push(job.status_text);
           wrap.appendChild(el('div', 'dl-progress-text', parts.join(' · ')));
+          if (job.source === 'epublibre' && job.title && pct === 0 && /SD:0\b/.test(job.status_text || '')) {
+            const altRow = document.createElement('div');
+            altRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:5px;';
+            const lgBtn = el('button', 'btn-secondary', 'Buscar en LibGen');
+            lgBtn.style.cssText = 'padding:2px 8px;font-size:10.5px;';
+            lgBtn.addEventListener('click', () => searchInLibgen(job.title));
+            altRow.appendChild(lgBtn);
+            const zlBtn = el('button', 'btn-secondary', 'Z-Library ↗');
+            zlBtn.style.cssText = 'padding:2px 8px;font-size:10.5px;';
+            zlBtn.addEventListener('click', () => openZLibrarySearch(job.title));
+            altRow.appendChild(zlBtn);
+            wrap.appendChild(altRow);
+          }
           row.appendChild(wrap);
         } else {
           row.appendChild(document.createTextNode('En espera…'));
@@ -3315,9 +3371,10 @@
     }
   }
 
-  async function clearCompletedDownloads() {
+  async function clearCompletedDownloads(scope) {
+    const s = (typeof scope === 'string' && scope) ? scope : 'all';
     try {
-      const data = await getJSON('/api/downloads/clear', { method: 'POST' });
+      const data = await getJSON('/api/downloads/clear?scope=' + encodeURIComponent(s), { method: 'POST' });
       state.jobs = Array.isArray(data.jobs) ? data.jobs : [];
     } catch (e) {}
     renderDownloads();
@@ -3516,7 +3573,14 @@
     $('appearance-reset').addEventListener('click', () => {
       applyAccent('');
       applyFont('system');
-      savePreferences({ accent: '', font: 'system' });
+      applyFontSize('normal');
+      savePreferences({ accent: '', font: 'system', font_size: 'normal' });
+    });
+    document.querySelectorAll('#ap-size-group .ap-font-opt').forEach(btn => {
+      btn.addEventListener('click', () => {
+        applyFontSize(btn.dataset.size);
+        savePreferences({ font_size: btn.dataset.size });
+      });
     });
     let accentSaveTimer = null;
     const debouncedSaveAccent = hex => {
@@ -3579,7 +3643,13 @@
     $('collection-modal-done').addEventListener('click', () => closeModal('collection-modal'));
     $('collection-modal-dl-all').addEventListener('click', downloadCollectionAll);
     $('collection-modal').addEventListener('click', e => { if (e.target === $('collection-modal')) closeModal('collection-modal'); });
-    $('btn-clear-downloads').addEventListener('click', clearCompletedDownloads);
+    $('btn-clear-failed').addEventListener('click', () => clearCompletedDownloads('error'));
+    $('btn-clear-done').addEventListener('click', () => clearCompletedDownloads('done'));
+    $('btn-clear-downloads').addEventListener('click', () => clearCompletedDownloads('all'));
+    $('search-hide-downloaded').addEventListener('change', () => {
+      if ($('query').value.trim() || state.authorFilter) doSearch({ keepAuthor: true });
+    });
+    $('novedades-hide-downloaded').addEventListener('change', () => loadNovedades(state.novedadesPage || 1));
 
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
     const surpriseBtn = $('btn-surprise');
