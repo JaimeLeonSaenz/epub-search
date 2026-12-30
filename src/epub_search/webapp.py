@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.13"
+APP_VERSION = "0.6.0"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -120,6 +120,88 @@ def _ensure_db_schema() -> None:
 
 
 _ensure_db_schema()
+
+
+def _ensure_extra_tables() -> None:
+    """Crea tablas auxiliares de favoritos e historial persistente de descargas."""
+    conn = db.connect()
+    try:
+        conn.executescript(
+            """
+            CREATE TABLE IF NOT EXISTS favorites (
+                source TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                title TEXT,
+                author TEXT,
+                year TEXT,
+                language TEXT,
+                extension TEXT,
+                cover_url TEXT,
+                rating TEXT,
+                genres TEXT,
+                pages TEXT,
+                collection TEXT,
+                volume TEXT,
+                synopsis TEXT,
+                added_at REAL,
+                PRIMARY KEY (source, source_id)
+            );
+            CREATE TABLE IF NOT EXISTS download_history (
+                id TEXT PRIMARY KEY,
+                source TEXT NOT NULL,
+                source_id TEXT NOT NULL,
+                title TEXT,
+                author TEXT,
+                extension TEXT,
+                status TEXT,
+                output_path TEXT,
+                error TEXT,
+                finished_at REAL
+            );
+            CREATE INDEX IF NOT EXISTS idx_dl_hist_book
+                ON download_history(source, source_id);
+            """
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+_ensure_extra_tables()
+
+
+def _record_download_history(
+    job_id: str,
+    info: dict,
+    status: str,
+    output_path: Optional[str] = None,
+    error: Optional[str] = None,
+) -> None:
+    try:
+        conn = db.connect()
+        try:
+            conn.execute(
+                """INSERT OR REPLACE INTO download_history
+                   (id, source, source_id, title, author, extension, status, output_path, error, finished_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (
+                    job_id,
+                    str(info.get("source") or ""),
+                    str(info.get("source_id") or ""),
+                    str(info.get("title") or ""),
+                    str(info.get("author") or ""),
+                    str(info.get("extension") or ""),
+                    status,
+                    output_path,
+                    error,
+                    time.time(),
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
 
 
 def _new_job(info: dict) -> str:
@@ -436,6 +518,157 @@ def api_search(
 # ─── Catálogo, Novedades, Géneros y Detalles ───────────────────────────
 
 
+@app.get("/api/random")
+def api_random(
+    lang: Optional[str] = Query("es"),
+    genero: Optional[str] = Query(None),
+    min_rating: Optional[float] = Query(None),
+):
+    """Devuelve un libro aleatorio del catálogo local (con filtros opcionales)."""
+    conn = db.connect()
+    try:
+        cols = """source, source_id, title, author, year, language, extension,
+                  magnet, cover_url, rating, genres, pages, collection, volume,
+                  synopsis"""
+
+        def _pick(use_lang: bool, use_genre: bool, use_rating: bool):
+            conds = ["source='epublibre'"]
+            params: list = []
+            if use_lang and lang:
+                conds.append("language=?")
+                params.append(lang)
+            if use_genre and genero:
+                conds.append("genres LIKE ?")
+                params.append(f"%{genero}%")
+            if use_rating and min_rating is not None and min_rating > 0:
+                conds.append("CAST(REPLACE(rating, ',', '.') AS REAL) >= ?")
+                params.append(float(min_rating))
+            where = " AND ".join(conds)
+            return conn.execute(
+                f"SELECT {cols} FROM books WHERE {where} ORDER BY RANDOM() LIMIT 1",
+                params,
+            ).fetchone()
+
+        row = (
+            _pick(True, True, True)
+            or _pick(True, True, False)
+            or _pick(True, False, True)
+            or _pick(True, False, False)
+            or _pick(False, False, False)
+        )
+        if not row:
+            raise HTTPException(404, "No hay libros en el catálogo local")
+        return dict(row)
+    finally:
+        conn.close()
+
+
+@app.get("/api/collection")
+def api_collection(
+    name: str = Query(..., min_length=1),
+    source: str = Query("epublibre"),
+):
+    """Devuelve todos los libros de una saga/colección ordenados por volumen."""
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            """SELECT source, source_id, title, author, year, language, extension,
+                      magnet, cover_url, rating, genres, pages, collection, volume,
+                      SUBSTR(synopsis, 1, 260) AS synopsis
+               FROM books
+               WHERE source=? AND collection=?
+               ORDER BY
+                 CASE WHEN TRIM(COALESCE(volume, '')) = '' THEN 1 ELSE 0 END,
+                 CAST(REPLACE(TRIM(COALESCE(volume, '0')), ',', '.') AS REAL) ASC,
+                 title ASC""",
+            (source, name.strip()),
+        ).fetchall()
+        return {"name": name.strip(), "libros": [dict(r) for r in rows]}
+    finally:
+        conn.close()
+
+
+class FavoriteRequest(BaseModel):
+    source: str = "epublibre"
+    source_id: str
+    title: str = ""
+    author: str = ""
+    year: Optional[str] = ""
+    language: Optional[str] = ""
+    extension: Optional[str] = "epub"
+    cover_url: Optional[str] = ""
+    rating: Optional[str] = ""
+    genres: Optional[str] = ""
+    pages: Optional[str] = ""
+    collection: Optional[str] = ""
+    volume: Optional[str] = ""
+    synopsis: Optional[str] = ""
+
+
+@app.get("/api/favorites")
+def api_get_favorites():
+    conn = db.connect()
+    try:
+        rows = conn.execute(
+            """SELECT source, source_id, title, author, year, language, extension,
+                      cover_url, rating, genres, pages, collection, volume, synopsis, added_at
+               FROM favorites
+               ORDER BY added_at DESC"""
+        ).fetchall()
+        items = [dict(r) for r in rows]
+        keys = [f"{r['source']}:{r['source_id']}" for r in items]
+        return {"libros": items, "keys": keys}
+    finally:
+        conn.close()
+
+
+@app.post("/api/favorites")
+def api_add_favorite(req: FavoriteRequest):
+    conn = db.connect()
+    try:
+        conn.execute(
+            """INSERT OR REPLACE INTO favorites
+               (source, source_id, title, author, year, language, extension,
+                cover_url, rating, genres, pages, collection, volume, synopsis, added_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                req.source,
+                str(req.source_id),
+                req.title or "",
+                req.author or "",
+                str(req.year or ""),
+                str(req.language or ""),
+                str(req.extension or "epub"),
+                str(req.cover_url or ""),
+                str(req.rating or ""),
+                str(req.genres or ""),
+                str(req.pages or ""),
+                str(req.collection or ""),
+                str(req.volume or ""),
+                str(req.synopsis or ""),
+                time.time(),
+            ),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "key": f"{req.source}:{req.source_id}"}
+
+
+@app.delete("/api/favorites/{source}/{source_id}")
+def api_remove_favorite(source: str, source_id: str):
+    conn = db.connect()
+    try:
+        conn.execute(
+            "DELETE FROM favorites WHERE source=? AND source_id=?",
+            (source, source_id),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    return {"ok": True, "key": f"{source}:{source_id}"}
+
+
 @app.get("/api/novedades")
 def api_novedades(
     pagina: int = Query(1, ge=1),
@@ -693,7 +926,11 @@ class OpenFolderRequest(BaseModel):
 def api_pick_folder():
     """Abre el selector nativo de carpetas y guarda la última elegida."""
     prefs = _load_prefs()
-    initial = prefs.get("last_download_dir") or str(Path.home() / "Downloads")
+    initial = (
+        prefs.get("default_download_dir")
+        or prefs.get("last_download_dir")
+        or str(Path.home() / "Downloads")
+    )
     if not Path(initial).exists():
         initial = str(Path.home())
 
@@ -817,12 +1054,21 @@ def _run_download(job_id: str, info: dict):
             )
             return
         _update_job(job_id, status="running", progress=0)
-        raw_dir = info.get("output_dir") or ""
+        prefs = _load_prefs()
+        raw_dir = (info.get("output_dir") or "").strip() or (
+            prefs.get("default_download_dir") or ""
+        ).strip()
         out_dir = (
             Path(raw_dir).expanduser()
             if raw_dir
             else Path.home() / "Downloads" / "epub-search"
         )
+        if prefs.get("organize_by_author"):
+            author_folder = _clean_filename_part(
+                _flip_author_name(info.get("author", ""))
+            )
+            if author_folder:
+                out_dir = out_dir / author_folder
         out_dir.mkdir(parents=True, exist_ok=True)
 
         if info["source"] == "epublibre":
@@ -847,6 +1093,7 @@ def _run_download(job_id: str, info: dict):
             output_path=str(path),
             finished_at=time.time(),
         )
+        _record_download_history(job_id, info, "done", output_path=str(path))
         _notify("Descarga completada", f"{path.name}")
     except Exception as e:
         if _is_cancelled(job_id):
@@ -1051,15 +1298,61 @@ def api_download_status(job_id: str):
     return job
 
 
+@app.get("/api/downloads/keys")
+def api_downloads_keys():
+    """Claves 'source:source_id' de todos los libros ya descargados."""
+    keys: set[str] = set()
+    with _jobs_lock:
+        for job in _jobs.values():
+            if job.get("status") == "done" and job.get("source_id"):
+                keys.add(f"{job.get('source')}:{job.get('source_id')}")
+    try:
+        conn = db.connect()
+        try:
+            for src, sid in conn.execute(
+                "SELECT source, source_id FROM download_history WHERE status='done'"
+            ):
+                keys.add(f"{src}:{sid}")
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return {"keys": sorted(keys)}
+
+
 @app.get("/api/downloads")
 def api_downloads():
     with _jobs_lock:
-        return list(_jobs.values())
+        active = list(_jobs.values())
+    active_ids = {j.get("id") for j in active}
+    persisted: list[dict] = []
+    try:
+        conn = db.connect()
+        try:
+            rows = conn.execute(
+                """SELECT id, source, source_id, title, author, extension,
+                          status, output_path, error, finished_at
+                   FROM download_history
+                   ORDER BY finished_at DESC
+                   LIMIT 200"""
+            ).fetchall()
+            for r in rows:
+                d = dict(r)
+                if d.get("id") not in active_ids:
+                    d["progress"] = 100 if d.get("status") == "done" else 0
+                    d["speed"] = ""
+                    d["eta"] = ""
+                    persisted.append(d)
+        finally:
+            conn.close()
+    except Exception:
+        pass
+    return active + persisted
 
 
 @app.post("/api/downloads/clear")
 def api_downloads_clear():
-    """Elimina del servidor las descargas completadas, con error o canceladas."""
+    """Elimina las descargas completadas, con error o canceladas (memoria e historial)."""
     with _jobs_lock:
         to_remove = [
             jid
@@ -1070,7 +1363,51 @@ def api_downloads_clear():
             _jobs.pop(jid, None)
             _cancelled_jobs.discard(jid)
         remaining = list(_jobs.values())
-    return {"removed": len(to_remove), "jobs": remaining}
+    try:
+        conn = db.connect()
+        try:
+            cur = conn.execute("DELETE FROM download_history")
+            removed_db = cur.rowcount or 0
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        removed_db = 0
+    return {"removed": len(to_remove) + removed_db, "jobs": remaining}
+
+
+class DownloadSettingsRequest(BaseModel):
+    default_download_dir: Optional[str] = None
+    organize_by_author: Optional[bool] = None
+
+
+@app.get("/api/settings/download")
+def api_get_download_settings():
+    with _prefs_lock:
+        prefs = _load_prefs()
+    return {
+        "default_download_dir": prefs.get("default_download_dir") or "",
+        "organize_by_author": bool(prefs.get("organize_by_author")),
+    }
+
+
+@app.post("/api/settings/download")
+def api_set_download_settings(req: DownloadSettingsRequest):
+    with _prefs_lock:
+        prefs = _load_prefs()
+        if req.default_download_dir is not None:
+            val = req.default_download_dir.strip()
+            if val:
+                prefs["default_download_dir"] = val
+            else:
+                prefs.pop("default_download_dir", None)
+        if req.organize_by_author is not None:
+            prefs["organize_by_author"] = bool(req.organize_by_author)
+        _save_prefs(prefs)
+    return {
+        "default_download_dir": prefs.get("default_download_dir") or "",
+        "organize_by_author": bool(prefs.get("organize_by_author")),
+    }
 
 
 # ─── Actualización de catálogo y versión ───────────────────────────────

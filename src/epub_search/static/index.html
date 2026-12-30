@@ -804,6 +804,94 @@
     border-radius: 8px; padding: 7px 14px; font-family: inherit;
     font-size: 12px; font-weight: 700; flex-shrink: 0; pointer-events: none;
   }
+
+  /* ─── Settings: download folder & toggle ─── */
+  .ap-divider { height: 1px; background: var(--border); margin: 18px 0; }
+  .ap-folder-bar { display: flex; align-items: center; gap: 8px; }
+  .ap-folder-path {
+    flex: 1; min-width: 0; height: 36px; padding: 0 10px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--surface-2);
+    color: var(--text-2); font-family: var(--mono); font-size: 11.5px;
+    display: flex; align-items: center; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .ap-toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    margin-top: 10px; padding: 9px 12px; border-radius: 9px;
+    background: var(--surface-2); border: 1px solid var(--border); cursor: pointer;
+    font-size: 13px; font-weight: 500; color: var(--text);
+  }
+  .ap-toggle-row input { width: 16px; height: 16px; accent-color: var(--accent); cursor: pointer; }
+
+  /* ─── Recent searches dropdown ─── */
+  .recent-dropdown {
+    display: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+    background: var(--surface); border: 1px solid var(--border-strong);
+    border-radius: 12px; box-shadow: var(--shadow-md); z-index: 60;
+    overflow: hidden; text-align: left;
+  }
+  .recent-dropdown.open { display: block; }
+  .recent-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 8px 12px; background: var(--surface-2); border-bottom: 1px solid var(--border);
+    font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+  }
+  .recent-clear-btn {
+    background: none; border: none; color: var(--muted); font: inherit;
+    font-size: 11px; font-weight: 600; cursor: pointer; text-transform: none; letter-spacing: 0;
+  }
+  .recent-clear-btn:hover { color: var(--red); }
+  .recent-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 8px 12px; cursor: pointer; font-size: 13.5px; color: var(--text);
+    border-bottom: 1px solid var(--border);
+  }
+  .recent-item:last-child { border-bottom: none; }
+  .recent-item:hover { background: var(--surface-2); }
+  .recent-item-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .recent-remove {
+    background: none; border: none; color: var(--muted); font-size: 15px;
+    line-height: 1; padding: 2px 5px; border-radius: 4px; cursor: pointer;
+  }
+  .recent-remove:hover { background: var(--border); color: var(--text); }
+
+  /* ─── Favorites, downloaded pill, clickable collection & random filters ─── */
+  .downloaded-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--green-soft); color: var(--green); white-space: nowrap;
+  }
+  .collection-badge.clickable { cursor: pointer; border: none; font-family: inherit; }
+  .collection-badge.clickable:hover { filter: brightness(0.92); text-decoration: underline; }
+  .btn-fav {
+    width: 100%; background: transparent; color: var(--text-2); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 10px; font-family: inherit; font-size: 12px;
+    font-weight: 600; cursor: pointer; text-align: center;
+  }
+  .btn-fav:hover { background: var(--surface-2); color: var(--text); }
+  .btn-fav.active { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+  .random-filter-bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    margin-bottom: 14px; padding: 10px 12px; border-radius: 10px;
+    background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .random-filter-bar .select { width: auto; min-width: 140px; padding: 6px 9px; font-size: 12px; }
+  .collection-list { display: flex; flex-direction: column; gap: 8px; max-height: 52vh; overflow-y: auto; }
+  .collection-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 12px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border);
+  }
+  .collection-row-info { flex: 1; min-width: 0; }
+  .collection-row-title { font-size: 13.5px; font-weight: 700; color: var(--text); cursor: pointer; }
+  .collection-row-title:hover { color: var(--accent); text-decoration: underline; }
+  .collection-row-meta { font-size: 11.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+  .shortcut-hint {
+    position: absolute; right: 12px; font-family: var(--mono); font-size: 11px;
+    color: var(--muted); background: var(--surface-2); border: 1px solid var(--border);
+    padding: 2px 6px; border-radius: 5px; pointer-events: none;
+  }
+  #query { padding-right: 68px; }
+  @media (max-width: 720px) { .shortcut-hint { display: none; } #query { padding-right: 16px; } }
 </style>
 </head>
 <body>
@@ -819,11 +907,12 @@
         <button class="nav-item active" data-tab="buscar">Buscador</button>
         <button class="nav-item" data-tab="novedades">Novedades</button>
         <button class="nav-item" data-tab="generos">Géneros <span class="nav-badge" id="badge-generos">0</span></button>
+        <button class="nav-item" data-tab="favoritos">Favoritos <span class="nav-badge" id="badge-favoritos">0</span></button>
         <button class="nav-item" data-tab="descargas">Descargas <span class="nav-badge" id="badge-descargas">0</span></button>
       </nav>
       <div class="topnav-right">
         <button class="icon-btn" id="btn-update-db" title="Actualizar catálogo local desde EpubLibre">↻ Actualizar</button>
-        <button class="icon-btn appearance-btn" id="btn-appearance" title="Personalizar color y tipografía"><span class="appearance-dot" aria-hidden="true"></span><span>Apariencia</span></button>
+        <button class="icon-btn appearance-btn" id="btn-appearance" title="Ajustes de apariencia y descargas"><span class="appearance-dot" aria-hidden="true"></span><span>Ajustes</span></button>
         <button class="icon-btn" id="theme-toggle" title="Cambiar tema">☾ Oscuro</button>
       </div>
     </div>
@@ -842,17 +931,15 @@
           <div class="search-input-wrap">
             <span class="search-icon">⌕</span>
             <input type="text" id="query" placeholder="Buscar título, autor, género o sinopsis…" autocomplete="off">
+            <span class="shortcut-hint" aria-hidden="true">Ctrl+B</span>
+            <div class="recent-dropdown" id="recent-dropdown" role="listbox"></div>
           </div>
           <button class="btn-primary" id="search-btn">Buscar</button>
         </div>
 
         <div class="hero-only">
           <div class="quick-chips">
-            <button class="chip-btn" data-q="Freida McFadden">Freida McFadden</button>
-            <button class="chip-btn" data-q="Andy Weir">Andy Weir</button>
-            <button class="chip-btn" data-q="Dune">Dune</button>
-            <button class="chip-btn" data-q="Borges">Borges</button>
-            <button class="chip-btn" data-q="Dolores Redondo">Dolores Redondo</button>
+            <button type="button" class="chip-btn" id="btn-surprise">🎲 Sorpréndeme</button>
           </div>
           <div class="home-stats">
             <div class="home-stat" data-go="novedades">
@@ -1039,6 +1126,19 @@
       </div>
     </section>
 
+    <!-- FAVORITOS -->
+    <section class="section-panel" id="tab-favoritos">
+      <div class="section-head">
+        <div>
+          <div class="section-title">Favoritos / Leer luego</div>
+          <div class="section-meta" id="favoritos-meta">0 libros guardados</div>
+        </div>
+      </div>
+      <div class="book-list" id="favoritos-list">
+        <div class="book-list-empty">Aún no tienes libros en favoritos. Pulsa «☆ Guardar» en cualquier libro.</div>
+      </div>
+    </section>
+
     <!-- DESCARGAS -->
     <section class="section-panel" id="tab-descargas">
       <div class="section-head">
@@ -1090,8 +1190,33 @@
         </div>
       </div>
       <div class="modal-synopsis-label">Sinopsis</div>
+      <div id="book-modal-random-filters" class="random-filter-bar" style="display:none;">
+        <select class="select" id="random-genre" aria-label="Filtrar aleatorio por género">
+          <option value="">Todos los géneros</option>
+        </select>
+        <select class="select" id="random-rating" aria-label="Calificación mínima">
+          <option value="0">Cualquier rating</option>
+          <option value="3.5">★ 3.5+</option>
+          <option value="4.0">★ 4.0+</option>
+          <option value="4.5">★ 4.5+</option>
+        </select>
+      </div>
       <div class="modal-synopsis" id="book-modal-synopsis"></div>
       <div class="modal-actions" id="book-modal-actions"></div>
+    </div>
+  </div>
+
+  <!-- Modal saga / colección completa -->
+  <div class="modal-backdrop" id="collection-modal">
+    <div class="modal-card" style="max-width:680px;">
+      <button class="modal-close" id="collection-modal-close" title="Cerrar">×</button>
+      <div class="modal-title" id="collection-modal-title" style="margin-bottom:4px;">Saga</div>
+      <div class="modal-author" id="collection-modal-sub" style="margin-bottom:14px;">Cargando volúmenes…</div>
+      <div class="collection-list" id="collection-modal-list"></div>
+      <div class="modal-actions" style="margin-top:16px;">
+        <button class="btn-secondary" id="collection-modal-done">Cerrar</button>
+        <button class="btn-primary" id="collection-modal-dl-all" style="display:none;height:38px;padding:0 18px;border-radius:9px;">⬇ Descargar saga completa</button>
+      </div>
     </div>
   </div>
 
@@ -1134,12 +1259,12 @@
     <button class="btn-primary" id="batch-download">⬇ Descargar seleccionados</button>
   </div>
 
-  <!-- Modal de personalización (color y tipografía) -->
+  <!-- Modal de personalización y ajustes -->
   <div class="modal-backdrop" id="appearance-modal">
-    <div class="modal-card" style="max-width:520px;">
+    <div class="modal-card" style="max-width:540px;">
       <button class="modal-close" id="appearance-modal-close" title="Cerrar">×</button>
-      <div class="modal-title" style="margin-bottom:4px;">Apariencia</div>
-      <div class="modal-author" style="margin-bottom:18px;">Elige tu color de acento y la tipografía de la interfaz.</div>
+      <div class="modal-title" style="margin-bottom:4px;">Ajustes</div>
+      <div class="modal-author" style="margin-bottom:18px;">Personaliza la apariencia y el comportamiento de las descargas.</div>
 
       <div class="ap-section">
         <div class="ap-label">Colorimetría / Color de acento</div>
@@ -1176,6 +1301,21 @@
           </div>
           <button type="button" class="ap-preview-btn">Descargar</button>
         </div>
+      </div>
+
+      <div class="ap-divider"></div>
+
+      <div class="ap-section" style="margin-bottom:16px;">
+        <div class="ap-label">Descargas</div>
+        <div class="ap-folder-bar">
+          <div class="ap-folder-path" id="ap-dl-dir" title="Carpeta predeterminada de descargas">Preguntar en cada descarga</div>
+          <button type="button" class="btn-secondary" id="ap-dl-pick">Elegir</button>
+          <button type="button" class="btn-secondary" id="ap-dl-clear" title="Volver a preguntar en cada descarga">Quitar</button>
+        </div>
+        <label class="ap-toggle-row" for="ap-organize-author">
+          <span>Organizar descargas en subcarpetas por autor</span>
+          <input type="checkbox" id="ap-organize-author">
+        </label>
       </div>
 
       <div class="modal-actions">
@@ -1220,6 +1360,12 @@
     dockAutoCloseTimer: null,
     dockHovered: false,
     selectedBooks: new Map(),
+    favorites: [],
+    favoriteKeys: new Set(),
+    downloadedKeys: new Set(),
+    generosList: [],
+    downloadSettings: { default_download_dir: '', organize_by_author: false },
+    currentCollectionBooks: [],
     generosLoaded: false,
     novedadesPage: 1,
     generosPage: 1,
@@ -1442,10 +1588,264 @@
     buildFontGrid();
     syncAppearanceControls();
     applyFont(appearanceState.font);
+    loadDownloadSettings();
     const m = $('appearance-modal');
     if (!m) return;
     m.classList.remove('closing');
     m.classList.add('open');
+  }
+
+  async function loadDownloadSettings() {
+    try {
+      const s = await getJSON('/api/settings/download');
+      state.downloadSettings = s || { default_download_dir: '', organize_by_author: false };
+      renderDownloadSettings();
+    } catch (e) {}
+  }
+  function renderDownloadSettings() {
+    const dir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
+    const elDir = $('ap-dl-dir');
+    if (elDir) {
+      elDir.textContent = dir || 'Preguntar en cada descarga';
+      elDir.title = dir || 'Preguntar en cada descarga';
+    }
+    const cb = $('ap-organize-author');
+    if (cb) cb.checked = Boolean(state.downloadSettings && state.downloadSettings.organize_by_author);
+  }
+  async function saveDownloadSettings(patch) {
+    try {
+      const s = await getJSON('/api/settings/download', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(patch),
+      });
+      state.downloadSettings = s || state.downloadSettings;
+      renderDownloadSettings();
+    } catch (e) {}
+  }
+
+  /* ─── Recent searches (localStorage) ─── */
+  const RECENT_KEY = 'epub-search-recent-searches';
+  function getRecentSearches() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(x => typeof x === 'string' && x.trim()) : [];
+    } catch (e) { return []; }
+  }
+  function saveRecentSearch(q) {
+    const clean = String(q || '').trim();
+    if (!clean) return;
+    const list = [clean, ...getRecentSearches().filter(x => x.toLowerCase() !== clean.toLowerCase())].slice(0, 8);
+    try { localStorage.setItem(RECENT_KEY, JSON.stringify(list)); } catch (e) {}
+  }
+  function renderRecentDropdown() {
+    const dd = $('recent-dropdown');
+    if (!dd) return;
+    const list = getRecentSearches();
+    if (!list.length) { dd.classList.remove('open'); dd.innerHTML = ''; return; }
+    dd.innerHTML = '';
+    const head = el('div', 'recent-head');
+    head.appendChild(el('span', '', 'Búsquedas recientes'));
+    const clearBtn = el('button', 'recent-clear-btn', 'Limpiar');
+    clearBtn.type = 'button';
+    clearBtn.addEventListener('mousedown', e => {
+      e.preventDefault();
+      try { localStorage.removeItem(RECENT_KEY); } catch (err) {}
+      dd.classList.remove('open');
+      dd.innerHTML = '';
+    });
+    head.appendChild(clearBtn);
+    dd.appendChild(head);
+    for (const term of list) {
+      const item = el('div', 'recent-item');
+      item.appendChild(el('span', 'recent-item-text', term));
+      const rem = el('button', 'recent-remove', '×');
+      rem.type = 'button';
+      rem.title = 'Quitar';
+      rem.addEventListener('mousedown', e => {
+        e.preventDefault();
+        e.stopPropagation();
+        const next = getRecentSearches().filter(x => x !== term);
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(next)); } catch (err) {}
+        renderRecentDropdown();
+      });
+      item.appendChild(rem);
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        $('query').value = term;
+        dd.classList.remove('open');
+        doSearch();
+      });
+      dd.appendChild(item);
+    }
+    dd.classList.add('open');
+  }
+  function hideRecentDropdown() {
+    const dd = $('recent-dropdown');
+    if (dd) dd.classList.remove('open');
+  }
+
+  /* ─── Favorites & Downloaded Keys ─── */
+  async function loadFavorites() {
+    try {
+      const data = await getJSON('/api/favorites');
+      state.favorites = data.libros || [];
+      state.favoriteKeys = new Set(data.keys || []);
+      const badge = $('badge-favoritos');
+      if (badge) badge.textContent = String(state.favorites.length);
+      if (state.tab === 'favoritos') renderFavoritesTab();
+    } catch (e) {}
+  }
+  async function toggleFavorite(book, btn) {
+    const src = book.source || 'epublibre';
+    const key = src + ':' + String(book.source_id || '');
+    const isFav = state.favoriteKeys.has(key);
+    try {
+      if (isFav) {
+        await getJSON('/api/favorites/' + encodeURIComponent(src) + '/' + encodeURIComponent(book.source_id), { method: 'DELETE' });
+        state.favoriteKeys.delete(key);
+        state.favorites = state.favorites.filter(b => bookKey(b) !== key);
+      } else {
+        await getJSON('/api/favorites', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            source: src,
+            source_id: String(book.source_id || ''),
+            title: book.title || '',
+            author: book.author || '',
+            year: String(book.year || ''),
+            language: String(book.language || ''),
+            extension: String(book.extension || 'epub'),
+            cover_url: String(book.cover_url || ''),
+            rating: String(book.rating || ''),
+            genres: String(book.genres || ''),
+            pages: String(book.pages || ''),
+            collection: String(book.collection || ''),
+            volume: String(book.volume || ''),
+            synopsis: String(book.synopsis || ''),
+          }),
+        });
+        state.favoriteKeys.add(key);
+        state.favorites.unshift(Object.assign({ source: src }, book));
+      }
+      const badge = $('badge-favoritos');
+      if (badge) badge.textContent = String(state.favorites.length);
+      if (btn) {
+        const nowFav = state.favoriteKeys.has(key);
+        btn.classList.toggle('active', nowFav);
+        btn.textContent = nowFav ? '★ Guardado' : '☆ Guardar';
+      }
+      if (state.tab === 'favoritos') renderFavoritesTab();
+    } catch (e) {}
+  }
+  function renderFavoritesTab() {
+    const list = $('favoritos-list');
+    const meta = $('favoritos-meta');
+    if (!list || !meta) return;
+    meta.textContent = state.favorites.length === 1 ? '1 libro guardado' : fmtNum(state.favorites.length) + ' libros guardados';
+    list.innerHTML = '';
+    if (!state.favorites.length) {
+      list.appendChild(el('div', 'book-list-empty', 'Aún no tienes libros en favoritos. Pulsa «☆ Guardar» en cualquier libro.'));
+      return;
+    }
+    for (const book of state.favorites) list.appendChild(buildBookCard(book));
+  }
+  async function loadDownloadedKeys() {
+    try {
+      const data = await getJSON('/api/downloads/keys');
+      state.downloadedKeys = new Set(data.keys || []);
+    } catch (e) {}
+  }
+
+  /* ─── Collections / Sagas modal ─── */
+  async function openCollectionModal(name, source) {
+    if (!name) return;
+    const src = source || 'epublibre';
+    const m = $('collection-modal');
+    $('collection-modal-title').textContent = name;
+    $('collection-modal-sub').textContent = 'Cargando volúmenes…';
+    $('collection-modal-list').innerHTML = '<div class="book-list-empty"><span class="spinner"></span>Cargando saga…</div>';
+    $('collection-modal-dl-all').style.display = 'none';
+    m.classList.remove('closing');
+    m.classList.add('open');
+    try {
+      const data = await getJSON('/api/collection?name=' + encodeURIComponent(name) + '&source=' + encodeURIComponent(src));
+      const libros = data.libros || [];
+      state.currentCollectionBooks = libros;
+      $('collection-modal-sub').textContent = libros.length === 1 ? '1 volumen en catálogo' : libros.length + ' volúmenes ordenados';
+      const list = $('collection-modal-list');
+      list.innerHTML = '';
+      if (!libros.length) {
+        list.appendChild(el('div', 'book-list-empty', 'No se encontraron libros en esta saga.'));
+        return;
+      }
+      for (const b of libros) {
+        const row = el('div', 'collection-row');
+        const info = el('div', 'collection-row-info');
+        const volPrefix = b.volume ? '#' + b.volume + ' · ' : '';
+        const t = el('div', 'collection-row-title', volPrefix + (b.title || '(sin título)'));
+        t.addEventListener('click', () => { closeModal('collection-modal'); openBookModal(Object.assign({ source: src }, b)); });
+        info.appendChild(t);
+        const meta = el('div', 'collection-row-meta');
+        if (b.author) meta.appendChild(el('span', '', b.author));
+        if (b.year) meta.appendChild(el('span', 'mono-badge', String(b.year)));
+        if (state.downloadedKeys.has(src + ':' + String(b.source_id || ''))) {
+          meta.appendChild(el('span', 'downloaded-pill', '✓ Descargado'));
+        }
+        info.appendChild(meta);
+        row.appendChild(info);
+        if (b.magnet) {
+          const dl = el('button', 'btn-secondary', '⬇ Bajar');
+          dl.addEventListener('click', () => startDownload(Object.assign({ source: src }, b), dl));
+          row.appendChild(dl);
+        }
+        list.appendChild(row);
+      }
+      const downloadable = libros.filter(b => b.magnet);
+      if (downloadable.length > 1) {
+        const btnAll = $('collection-modal-dl-all');
+        btnAll.style.display = 'inline-block';
+        btnAll.textContent = '⬇ Descargar saga (' + downloadable.length + ')';
+      }
+    } catch (e) {
+      $('collection-modal-list').innerHTML = '';
+      $('collection-modal-list').appendChild(el('div', 'book-list-empty error-cell', 'Error cargando saga: ' + e.message));
+    }
+  }
+  async function downloadCollectionAll() {
+    const books = (state.currentCollectionBooks || []).filter(b => b.magnet);
+    if (!books.length) return;
+    let outputDir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
+    if (!outputDir) {
+      try {
+        const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+        if (picked && picked.cancelled) return;
+        if (picked && picked.path) outputDir = picked.path;
+      } catch (err) {
+        alert('No se pudo abrir el selector de carpetas: ' + err.message);
+        return;
+      }
+    }
+    const btn = $('collection-modal-dl-all');
+    btn.disabled = true;
+    btn.textContent = 'Enviando ' + books.length + '…';
+    await Promise.all(books.map(b => getJSON('/api/download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        source: b.source || 'epublibre',
+        source_id: String(b.source_id || ''),
+        title: b.title || '',
+        author: b.author || '',
+        extension: b.extension || 'epub',
+        output_dir: outputDir,
+      }),
+    }).catch(() => {})));
+    btn.disabled = false;
+    closeModal('collection-modal');
+    state.dockDismissed = false;
+    refreshJobs();
   }
 
   function applyTheme(theme) {
@@ -1493,6 +1893,7 @@
     document.querySelectorAll('.section-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tab));
     if (tab === 'novedades') { loadGenerosOptions(); loadNovedades((opts && opts.page) || 1); }
     else if (tab === 'generos') { loadGenerosOptions(); loadGenerosCatalogo((opts && opts.page) || 1); }
+    else if (tab === 'favoritos') { loadFavorites(); renderFavoritesTab(); syncUrl(); }
     else if (tab === 'descargas') { refreshJobs(); syncUrl(); }
     else { syncUrl(); }
   }
@@ -1577,7 +1978,32 @@
     $('img-modal-caption').textContent = caption || '';
     $('img-modal').classList.add('open');
   }
-  async function openBookModal(book) {
+  async function openRandomBook() {
+    const btn = $('btn-surprise');
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Buscando…';
+    }
+    try {
+      const lang = ($('lang') && $('lang').value) || 'es';
+      const genero = ($('random-genre') && $('random-genre').value) || '';
+      const minRating = ($('random-rating') && $('random-rating').value) || '0';
+      const params = new URLSearchParams({ lang });
+      if (genero) params.set('genero', genero);
+      if (Number(minRating) > 0) params.set('min_rating', minRating);
+      const book = await getJSON('/api/random?' + params.toString());
+      if (book) openBookModal(book, { isRandom: true });
+    } catch (e) {
+      showUpdateModal('No se pudo obtener un libro aleatorio: ' + e.message, true, true);
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🎲 Sorpréndeme';
+      }
+    }
+  }
+
+  async function openBookModal(book, opts) {
     $('book-modal-title').textContent = book.title || '(sin título)';
     renderAuthorLinks($('book-modal-author'), book.author);
     $('book-modal-meta').innerHTML = '';
@@ -1609,13 +2035,25 @@
     const meta = $('book-modal-meta');
     meta.innerHTML = '';
     meta.appendChild(sourceBadge(src));
+    if (state.downloadedKeys.has(src + ':' + String(detail.source_id || ''))) {
+      meta.appendChild(el('span', 'downloaded-pill', '✓ Descargado'));
+    }
     const col = formatCollection(detail);
-    if (col) meta.appendChild(el('span', 'collection-badge', col));
+    if (col) {
+      const cb = el('button', 'collection-badge clickable', col);
+      cb.type = 'button';
+      cb.title = 'Ver toda la saga';
+      cb.addEventListener('click', () => { closeModal('book-modal'); openCollectionModal(detail.collection, src); });
+      meta.appendChild(cb);
+    }
     if (detail.year) meta.appendChild(el('span', 'mono-badge', String(detail.year)));
     if (detail.language) meta.appendChild(el('span', 'mono-badge', LANG_LABELS[(detail.language || '').toLowerCase()] || String(detail.language).toUpperCase()));
     if (detail.rating) meta.appendChild(el('span', 'mono-badge', '★ ' + detail.rating));
     if (detail.pages) meta.appendChild(el('span', 'mono-badge', detail.pages + ' págs.'));
     if (detail.genres) meta.appendChild(el('span', 'mono-badge', detail.genres));
+
+    const rFilters = $('book-modal-random-filters');
+    if (rFilters) rFilters.style.display = (opts && opts.isRandom) ? 'flex' : 'none';
 
     $('book-modal-synopsis').textContent = (detail.synopsis && detail.synopsis.trim())
       ? detail.synopsis.trim()
@@ -1623,6 +2061,24 @@
 
     const actions = $('book-modal-actions');
     actions.innerHTML = '';
+    if (opts && opts.isRandom) {
+      const another = el('button', 'btn-secondary', '🎲 Otro aleatorio');
+      another.addEventListener('click', openRandomBook);
+      actions.appendChild(another);
+    }
+    if (detail.collection && src === 'epublibre') {
+      const sagaBtn = el('button', 'btn-secondary', '📚 Ver toda la saga');
+      sagaBtn.addEventListener('click', () => { closeModal('book-modal'); openCollectionModal(detail.collection, src); });
+      actions.appendChild(sagaBtn);
+    }
+    if (detail.source_id) {
+      const isFav = state.favoriteKeys.has(src + ':' + String(detail.source_id));
+      const favBtn = el('button', 'btn-fav' + (isFav ? ' active' : ''), isFav ? '★ Guardado' : '☆ Guardar');
+      favBtn.style.width = 'auto';
+      favBtn.style.padding = '7px 14px';
+      favBtn.addEventListener('click', () => toggleFavorite(Object.assign({ source: src }, detail), favBtn));
+      actions.appendChild(favBtn);
+    }
     if (detail.magnet || src === 'libgen') {
       const btn = el('button', 'btn-primary', '⬇ Descargar');
       btn.addEventListener('click', () => startDownload(Object.assign({ source: src }, detail), btn));
@@ -1697,8 +2153,17 @@
 
     const badges = el('div', 'book-card-badges');
     badges.appendChild(sourceBadge(srcKey));
+    if (state.downloadedKeys.has(key)) {
+      badges.appendChild(el('span', 'downloaded-pill', '✓ Descargado'));
+    }
     const col = formatCollection(book);
-    if (col) badges.appendChild(el('span', 'collection-badge', col));
+    if (col) {
+      const cb = el('button', 'collection-badge clickable', col);
+      cb.type = 'button';
+      cb.title = 'Ver toda la saga';
+      cb.addEventListener('click', e => { e.stopPropagation(); openCollectionModal(book.collection, srcKey); });
+      badges.appendChild(cb);
+    }
     badges.appendChild(el('span', 'mono-badge', (book.extension || 'epub').toUpperCase()));
     const lc = (book.language || '').toLowerCase();
     if (lc) badges.appendChild(el('span', 'mono-badge', LANG_LABELS[lc] || lc.toUpperCase()));
@@ -1718,6 +2183,12 @@
       const dl = el('button', 'btn-download', '⬇ Descargar');
       dl.addEventListener('click', () => startDownload(Object.assign({ source: srcKey }, book), dl));
       actions.appendChild(dl);
+    }
+    if (book.source_id) {
+      const isFav = state.favoriteKeys.has(key);
+      const fav = el('button', 'btn-fav' + (isFav ? ' active' : ''), isFav ? '★ Guardado' : '☆ Guardar');
+      fav.addEventListener('click', e => { e.stopPropagation(); toggleFavorite(fullBook, fav); });
+      actions.appendChild(fav);
     }
     row.appendChild(actions);
     return row;
@@ -1751,6 +2222,8 @@
     const q = $('query').value.trim();
     const author = state.authorFilter.trim();
     if (!q && !author) { $('query').focus(); return; }
+    if (q) saveRecentSearch(q);
+    hideRecentDropdown();
 
     state.tab = 'buscar';
     $('search-shell').classList.remove('is-home');
@@ -1853,7 +2326,7 @@
       const list = data.generos || [];
       $('badge-generos').textContent = String(list.length);
       $('stat-generos').textContent = fmtNum(list.length);
-      for (const id of ['novedades-genero', 'gen-select', 'search-content']) {
+      for (const id of ['novedades-genero', 'gen-select', 'search-content', 'random-genre']) {
         const sel = $(id);
         if (!sel) continue;
         const prev = sel.value || sel.dataset.pending || '';
@@ -2059,17 +2532,19 @@
   async function startDownload(book, btn) {
     const original = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Eligiendo carpeta…';
-    let outputDir = '';
-    try {
-      const picked = await getJSON('/api/pick-folder', { method: 'POST' });
-      if (picked && picked.cancelled) { btn.disabled = false; btn.textContent = original; return; }
-      if (picked && picked.path) outputDir = picked.path;
-    } catch (err) {
-      alert('No se pudo abrir el selector de carpetas: ' + err.message);
-      btn.disabled = false;
-      btn.textContent = original;
-      return;
+    let outputDir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
+    if (!outputDir) {
+      btn.textContent = 'Eligiendo carpeta…';
+      try {
+        const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+        if (picked && picked.cancelled) { btn.disabled = false; btn.textContent = original; return; }
+        if (picked && picked.path) outputDir = picked.path;
+      } catch (err) {
+        alert('No se pudo abrir el selector de carpetas: ' + err.message);
+        btn.disabled = false;
+        btn.textContent = original;
+        return;
+      }
     }
     btn.textContent = 'Enviando…';
     try {
@@ -2101,12 +2576,17 @@
     try {
       const data = await getJSON('/api/downloads');
       state.jobs = Array.isArray(data) ? data : [];
+      for (const j of state.jobs) {
+        if (j.status === 'done' && j.source_id) {
+          state.downloadedKeys.add((j.source || 'epublibre') + ':' + String(j.source_id));
+        }
+      }
       renderDownloads();
     } catch (e) {}
   }
 
   function renderDownloads() {
-    const jobs = state.jobs.slice().sort((a, b) => (b.started_at || 0) - (a.started_at || 0));
+    const jobs = state.jobs.slice().sort((a, b) => (b.started_at || b.finished_at || 0) - (a.started_at || a.finished_at || 0));
     const active = jobs.filter(j => j.status === 'queued' || j.status === 'running').length;
     const done = jobs.filter(j => j.status === 'done').length;
     const err = jobs.filter(j => j.status === 'error').length;
@@ -2443,21 +2923,23 @@
     const btn = $('batch-download');
     const orig = btn.textContent;
     btn.disabled = true;
-    btn.textContent = 'Eligiendo carpeta…';
-    let outputDir = '';
-    try {
-      const picked = await getJSON('/api/pick-folder', { method: 'POST' });
-      if (picked && picked.cancelled) {
+    let outputDir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
+    if (!outputDir) {
+      btn.textContent = 'Eligiendo carpeta…';
+      try {
+        const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+        if (picked && picked.cancelled) {
+          btn.disabled = false;
+          btn.textContent = orig;
+          return;
+        }
+        if (picked && picked.path) outputDir = picked.path;
+      } catch (err) {
+        alert('No se pudo abrir el selector de carpetas: ' + err.message);
         btn.disabled = false;
         btn.textContent = orig;
         return;
       }
-      if (picked && picked.path) outputDir = picked.path;
-    } catch (err) {
-      alert('No se pudo abrir el selector de carpetas: ' + err.message);
-      btn.disabled = false;
-      btn.textContent = orig;
-      return;
     }
 
     const items = Array.from(state.selectedBooks.values());
@@ -2594,10 +3076,29 @@
     $('brand-home').addEventListener('click', goHome);
     $('search-btn').addEventListener('click', doSearch);
     $('query').addEventListener('keydown', e => { if (e.key === 'Enter') doSearch(); });
+    $('query').addEventListener('focus', () => { if (!$('query').value.trim()) renderRecentDropdown(); });
+    $('query').addEventListener('input', () => { if ($('query').value.trim()) hideRecentDropdown(); else renderRecentDropdown(); });
+    $('query').addEventListener('blur', () => setTimeout(hideRecentDropdown, 140));
+    $('ap-dl-pick').addEventListener('click', async () => {
+      try {
+        const picked = await getJSON('/api/pick-folder', { method: 'POST' });
+        if (picked && !picked.cancelled && picked.path) {
+          await saveDownloadSettings({ default_download_dir: picked.path });
+        }
+      } catch (e) {}
+    });
+    $('ap-dl-clear').addEventListener('click', () => saveDownloadSettings({ default_download_dir: '' }));
+    $('ap-organize-author').addEventListener('change', e => saveDownloadSettings({ organize_by_author: e.target.checked }));
+    $('collection-modal-close').addEventListener('click', () => closeModal('collection-modal'));
+    $('collection-modal-done').addEventListener('click', () => closeModal('collection-modal'));
+    $('collection-modal-dl-all').addEventListener('click', downloadCollectionAll);
+    $('collection-modal').addEventListener('click', e => { if (e.target === $('collection-modal')) closeModal('collection-modal'); });
     $('btn-clear-downloads').addEventListener('click', clearCompletedDownloads);
 
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
-    document.querySelectorAll('.chip-btn').forEach(b => b.addEventListener('click', () => {
+    const surpriseBtn = $('btn-surprise');
+    if (surpriseBtn) surpriseBtn.addEventListener('click', openRandomBook);
+    document.querySelectorAll('.chip-btn[data-q]').forEach(b => b.addEventListener('click', () => {
       $('query').value = b.dataset.q;
       doSearch();
     }));
@@ -2651,12 +3152,21 @@
     });
     $('release-modal').addEventListener('click', e => { if (e.target === $('release-modal')) closeModal('release-modal'); });
     document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault();
+        showTab('buscar');
+        const q = $('query');
+        if (q) { q.focus(); q.select(); }
+        return;
+      }
       if (e.key === 'Escape') {
         closeModal('img-modal');
         closeModal('book-modal');
         closeModal('update-modal');
         closeModal('release-modal');
         closeModal('appearance-modal');
+        closeModal('collection-modal');
+        hideRecentDropdown();
       }
     });
   }
@@ -2674,6 +3184,8 @@
       if (p.get('lang')) $('gen-lang').value = p.get('lang');
       if (p.get('sort')) $('gen-ordenar').value = p.get('sort');
       showTab('generos', { page });
+    } else if (tab === 'favoritos') {
+      showTab('favoritos');
     } else if (tab === 'descargas') {
       showTab('descargas');
     } else if (p.get('q') || p.get('author')) {
@@ -2694,6 +3206,9 @@
     bindEvents();
     refreshStats();
     loadGenerosOptions();
+    loadFavorites();
+    loadDownloadedKeys();
+    loadDownloadSettings();
     refreshJobs();
     checkVersion();
     restoreFromUrl();
