@@ -381,12 +381,22 @@
   }
   .modal-backdrop.open { display: flex; }
   #img-modal { z-index: 300; }
+  html,
+  body,
+  .nav-links,
+  .table-card,
+  .collection-list,
   #release-modal-notes,
   .dl-dock-list,
   .modal-card {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  .nav-links::-webkit-scrollbar,
+  .table-card::-webkit-scrollbar,
+  .collection-list::-webkit-scrollbar,
   #release-modal-notes::-webkit-scrollbar,
   .dl-dock-list::-webkit-scrollbar,
   .modal-card::-webkit-scrollbar { display: none; }
