@@ -420,7 +420,7 @@
   .modal-meta { display: flex; flex-wrap: wrap; gap: 6px; }
   .modal-synopsis-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
   .modal-synopsis { font-size: 13.5px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; margin-bottom: 18px; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
   .modal-actions .btn-primary { height: 40px; padding: 0 20px; border-radius: 9px; }
 
   .spinner {
@@ -2517,12 +2517,6 @@
       const btn = el('button', 'btn-primary', '⬇ Descargar');
       btn.addEventListener('click', () => startDownload(Object.assign({ source: src }, detail), btn));
       actions.appendChild(btn);
-    }
-    if (detail.title) {
-      const zBtn = el('button', 'btn-secondary', 'Abrir en Z-Library ↗');
-      zBtn.title = 'Abre la búsqueda en tu navegador predeterminado';
-      zBtn.addEventListener('click', () => openZLibrarySearch(detail.title));
-      actions.appendChild(zBtn);
     }
   }
 
