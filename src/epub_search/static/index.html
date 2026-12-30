@@ -2484,6 +2484,18 @@
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
+  function openWeLibSearch(title) {
+    const q = String(title || '').trim();
+    if (!q) return;
+    const langCode = ($('lang') && $('lang').value) || 'es';
+    const extCode = ($('search-ext') && $('search-ext').value) || 'epub';
+    const params = new URLSearchParams({ sort: '', index: '', page: '1', q });
+    if (extCode) params.set('ext', extCode.toLowerCase());
+    if (langCode) params.set('lang', langCode.toLowerCase());
+    const url = 'https://welib.gl/search?' + params.toString();
+    window.open(url, '_blank', 'noopener,noreferrer');
+  }
+
   async function openBookModal(book, opts) {
     $('book-modal-title').textContent = book.title || '(sin título)';
     renderAuthorLinks($('book-modal-author'), book.author);
@@ -3177,6 +3189,10 @@
           zlBtn.style.cssText = 'padding:3px 9px;font-size:11px;';
           zlBtn.addEventListener('click', () => openZLibrarySearch(job.title));
           altRow.appendChild(zlBtn);
+          const wlBtn = el('button', 'btn-secondary', 'WeLib ↗');
+          wlBtn.style.cssText = 'padding:3px 9px;font-size:11px;';
+          wlBtn.addEventListener('click', () => openWeLibSearch(job.title));
+          altRow.appendChild(wlBtn);
           tdDetail.appendChild(altRow);
         }
       } else if (job.status === 'cancelled') {
@@ -3209,6 +3225,10 @@
             zlBtn.style.cssText = 'padding:2px 8px;font-size:10.5px;';
             zlBtn.addEventListener('click', () => openZLibrarySearch(job.title));
             altRow.appendChild(zlBtn);
+            const wlBtn = el('button', 'btn-secondary', 'WeLib ↗');
+            wlBtn.style.cssText = 'padding:2px 8px;font-size:10.5px;';
+            wlBtn.addEventListener('click', () => openWeLibSearch(job.title));
+            altRow.appendChild(wlBtn);
             wrap.appendChild(altRow);
           }
           row.appendChild(wrap);
