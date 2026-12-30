@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.5.12"
+APP_VERSION = "0.5.13"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -1401,7 +1401,13 @@ def api_stats():
         total = conn.execute("SELECT COUNT(*) FROM books").fetchone()[0]
     finally:
         conn.close()
-    return {"by_source": by_source, "total": total}
+    last_updated = None
+    try:
+        if DB_PATH.exists() and total > 0:
+            last_updated = DB_PATH.stat().st_mtime
+    except OSError:
+        pass
+    return {"by_source": by_source, "total": total, "last_updated": last_updated}
 
 
 # ─── Proxy de portadas con caché ───────────────────────────────────────

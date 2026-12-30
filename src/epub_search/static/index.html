@@ -140,11 +140,6 @@
   .search-shell.is-home { max-width: 760px; margin: 0 auto; padding: 84px 0 40px; text-align: center; }
   .hero-only { display: none; }
   .search-shell.is-home .hero-only { display: block; }
-  .hero-eyebrow {
-    display: inline-block; font-size: 12px; font-weight: 600;
-    color: var(--accent); background: var(--accent-soft);
-    padding: 4px 12px; border-radius: 999px; margin-bottom: 16px;
-  }
   .hero-title {
     font-size: clamp(30px, 4.5vw, 44px); font-weight: 800;
     letter-spacing: -0.03em; line-height: 1.12; margin-bottom: 12px;
@@ -473,7 +468,6 @@
   }
 
   /* Hero entrance stagger */
-  .search-shell.is-home .hero-eyebrow { animation: fadeUp .4s ease-out .02s both; }
   .search-shell.is-home .hero-title { animation: fadeUp .45s ease-out .08s both; }
   .search-shell.is-home .hero-sub { animation: fadeUp .45s ease-out .14s both; }
   .search-shell.is-home .search-row { animation: fadeUp .45s ease-out .20s both; }
@@ -840,7 +834,6 @@
     <section class="section-panel active" id="tab-buscar">
       <div class="search-shell is-home" id="search-shell">
         <div class="hero-only">
-          <div class="hero-eyebrow" id="hero-badge">Cargando catálogo local…</div>
           <h1 class="hero-title">Tu biblioteca de libros</h1>
           <p class="hero-sub">Busca al instante en tu catálogo local de EpubLibre y en LibGen, filtra por idioma o género y descarga a la carpeta que elijas.</p>
         </div>
@@ -1112,6 +1105,8 @@
         <span id="update-modal-msg">Iniciando actualización…</span>
       </div>
       <div class="modal-actions">
+        <button class="btn-secondary" id="update-modal-cancel" style="display:none;">Cancelar</button>
+        <button class="btn-primary" id="update-modal-confirm" style="display:none;height:38px;padding:0 18px;border-radius:9px;">Actualizar ahora</button>
         <button class="btn-primary" id="update-modal-ok" style="display:none;">Aceptar</button>
       </div>
     </div>
@@ -1876,13 +1871,32 @@
     } catch (e) {}
   }
 
+  function formatLastUpdated(ts) {
+    if (!ts) return '';
+    const d = new Date(Number(ts) * 1000);
+    if (isNaN(d.getTime())) return '';
+    const now = new Date();
+    const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const startThen = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+    const days = Math.max(0, Math.round((startToday - startThen) / 86400000));
+    const dateStr = d.toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    const rel = days === 0 ? 'hoy' : (days === 1 ? 'ayer' : 'hace ' + days + ' días');
+    return rel + ' (' + dateStr + ')';
+  }
+
   async function refreshStats() {
     try {
       const data = await getJSON('/api/stats');
       state.stats = data;
       const total = data.total || 0;
       $('stat-total').textContent = fmtNum(total);
-      $('hero-badge').textContent = fmtNum(total) + ' libros indexados en tu base local';
+      const label = formatLastUpdated(data.last_updated);
+      const btn = $('btn-update-db');
+      if (btn && !btn.disabled) {
+        btn.title = label
+          ? 'Catálogo actualizado ' + label + ' — clic para actualizar'
+          : 'Actualizar catálogo local desde EpubLibre';
+      }
     } catch (e) {}
   }
 
@@ -2355,11 +2369,36 @@
     m.classList.add('open');
     const spinner = $('update-modal-spinner');
     const okBtn = $('update-modal-ok');
+    const cancelBtn = $('update-modal-cancel');
+    const confirmBtn = $('update-modal-confirm');
     const msgEl = $('update-modal-msg');
     msgEl.textContent = msg || '';
     msgEl.style.color = isError ? 'var(--red)' : (done ? 'var(--green)' : 'var(--text-2)');
     spinner.style.display = done ? 'none' : 'inline-block';
     okBtn.style.display = done ? 'inline-block' : 'none';
+    cancelBtn.style.display = 'none';
+    confirmBtn.style.display = 'none';
+  }
+
+  async function promptCatalogUpdate() {
+    if ($('btn-update-db').disabled) return;
+    if (!state.stats || state.stats.last_updated === undefined) {
+      await refreshStats();
+    }
+    const label = formatLastUpdated(state.stats && state.stats.last_updated);
+    const msg = label
+      ? 'Catálogo actualizado ' + label + '. ¿Deseas actualizar ahora?'
+      : 'Aún no hay registro de actualización del catálogo. ¿Deseas actualizar ahora?';
+    const m = $('update-modal');
+    m.classList.remove('closing');
+    m.classList.add('open');
+    const msgEl = $('update-modal-msg');
+    msgEl.textContent = msg;
+    msgEl.style.color = 'var(--text-2)';
+    $('update-modal-spinner').style.display = 'none';
+    $('update-modal-ok').style.display = 'none';
+    $('update-modal-cancel').style.display = 'inline-block';
+    $('update-modal-confirm').style.display = 'inline-block';
   }
 
   async function startCatalogUpdate() {
@@ -2501,7 +2540,7 @@
       updateBatchBar();
     });
     $('batch-download').addEventListener('click', downloadSelectedBatch);
-    $('btn-update-db').addEventListener('click', startCatalogUpdate);
+    $('btn-update-db').addEventListener('click', promptCatalogUpdate);
     $('btn-appearance').addEventListener('click', openAppearanceModal);
     $('appearance-modal-close').addEventListener('click', () => closeModal('appearance-modal'));
     $('appearance-done').addEventListener('click', () => closeModal('appearance-modal'));
@@ -2598,6 +2637,8 @@
     $('book-modal-close').addEventListener('click', () => closeModal('book-modal'));
     $('book-modal').addEventListener('click', e => { if (e.target === $('book-modal')) closeModal('book-modal'); });
     $('update-modal-close').addEventListener('click', () => closeModal('update-modal'));
+    $('update-modal-cancel').addEventListener('click', () => closeModal('update-modal'));
+    $('update-modal-confirm').addEventListener('click', startCatalogUpdate);
     $('update-modal-ok').addEventListener('click', () => closeModal('update-modal'));
     $('update-modal').addEventListener('click', e => { if (e.target === $('update-modal')) closeModal('update-modal'); });
     $('release-modal-dl').addEventListener('click', startInAppUpdate);
