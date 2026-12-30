@@ -325,8 +325,9 @@
   .book-card-actions { display: flex; flex-direction: column; justify-content: center; gap: 8px; flex-shrink: 0; width: 132px; }
   .btn-download {
     background: var(--accent); color: var(--accent-fg); border: none; border-radius: 8px;
-    padding: 9px 14px; font-family: inherit; font-size: 12.5px; font-weight: 700;
+    padding: 0 12px; height: 36px; line-height: 36px; font-family: inherit; font-size: 12.5px; font-weight: 700;
     cursor: pointer; width: 100%; text-align: center; transition: background .15s;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
   .btn-download:hover { background: var(--accent-hover); }
   .btn-download:disabled { opacity: .6; cursor: not-allowed; }
@@ -421,7 +422,7 @@
   .modal-synopsis-label { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 700; margin-bottom: 6px; }
   .modal-synopsis { font-size: 13.5px; line-height: 1.65; color: var(--text-2); white-space: pre-wrap; margin-bottom: 18px; }
   .modal-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
-  .modal-actions .btn-primary { height: 40px; padding: 0 20px; border-radius: 9px; }
+  .modal-actions .btn-primary { height: 40px; padding: 0 20px; border-radius: 9px; min-width: 132px; white-space: nowrap; }
 
   .spinner {
     display: inline-block; width: 14px; height: 14px;
@@ -2420,10 +2421,21 @@
     doSearch();
   }
 
+  const ZLIB_LANG_NAMES = {
+    es: 'spanish', en: 'english', fr: 'french', de: 'german',
+    it: 'italian', pt: 'portuguese', ca: 'catalan', gl: 'galician',
+    eu: 'basque', zh: 'chinese', sv: 'swedish', eo: 'esperanto',
+  };
   function openZLibrarySearch(title) {
     const q = String(title || '').trim();
     if (!q) return;
-    const url = 'https://z-library.sk/s/' + encodeURIComponent(q);
+    const langCode = ($('lang') && $('lang').value) || 'es';
+    const extCode = ($('search-ext') && $('search-ext').value) || 'epub';
+    const params = new URLSearchParams();
+    if (ZLIB_LANG_NAMES[langCode]) params.set('languages[0]', ZLIB_LANG_NAMES[langCode]);
+    if (extCode) params.set('extensions[0]', extCode.toUpperCase());
+    const qs = params.toString();
+    const url = 'https://z-library.sk/s/' + encodeURIComponent(q) + '/' + (qs ? '?' + qs : '');
     window.open(url, '_blank', 'noopener,noreferrer');
   }
 
@@ -2984,7 +2996,7 @@
     btn.disabled = true;
     let outputDir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
     if (!outputDir) {
-      btn.textContent = 'Eligiendo carpeta…';
+      btn.textContent = 'Carpeta…';
       try {
         const picked = await getJSON('/api/pick-folder', { method: 'POST' });
         if (picked && picked.cancelled) { btn.disabled = false; btn.textContent = original; return; }
@@ -3399,7 +3411,7 @@
     btn.disabled = true;
     let outputDir = (state.downloadSettings && state.downloadSettings.default_download_dir) || '';
     if (!outputDir) {
-      btn.textContent = 'Eligiendo carpeta…';
+      btn.textContent = 'Carpeta…';
       try {
         const picked = await getJSON('/api/pick-folder', { method: 'POST' });
         if (picked && picked.cancelled) {
