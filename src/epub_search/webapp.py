@@ -31,7 +31,7 @@ from pydantic import BaseModel
 from . import db
 from .config import CACHE_DIR, DB_PATH
 
-APP_VERSION = "0.6.1"
+APP_VERSION = "0.6.2"
 # Pon tu repositorio de GitHub aquí (ej. "jaimeleon/epub-search") para avisos automáticos desde Releases
 GITHUB_REPO = "JaimeLeonSaenz/epub-search"
 
@@ -1106,18 +1106,34 @@ def _run_download(job_id: str, info: dict):
                 finished_at=time.time(),
             )
         else:
+            err_text = str(e) or type(e).__name__
             _update_job(
                 job_id,
                 status="error",
-                error=str(e),
+                error=err_text,
                 speed="",
                 eta="",
                 finished_at=time.time(),
             )
-            _notify("Error de descarga", f"{info.get('title', 'Libro')}: {e}")
+            _record_download_history(job_id, info, "error", error=err_text)
+            _notify("Error de descarga", f"{info.get('title', 'Libro')}: {err_text}")
     finally:
         with _jobs_lock:
             _job_procs.pop(job_id, None)
+
+
+_PUBLIC_BT_TRACKERS = ",".join(
+    [
+        "udp://tracker.opentrackr.org:1337/announce",
+        "udp://open.stealth.si:80/announce",
+        "udp://tracker.torrent.eu.org:451/announce",
+        "udp://tracker.openbittorrent.com:6969/announce",
+        "udp://exodus.desync.com:6969/announce",
+        "udp://tracker.tiny-vps.com:6969/announce",
+        "udp://explodie.org:6969/announce",
+        "http://tracker.opentrackr.org:1337/announce",
+    ]
+)
 
 
 def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
@@ -1128,6 +1144,8 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
         )
     work_dir = out_dir / f".epub_dl_{job_id}"
     work_dir.mkdir(parents=True, exist_ok=True)
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    dht_file = CACHE_DIR / "dht.dat"
     timed_out = False
     proc = subprocess.Popen(
         [
@@ -1135,7 +1153,13 @@ def _dl_epublibre(job_id: str, info: dict, out_dir: Path) -> Path:
             "--dir",
             str(work_dir),
             "--seed-time=0",
-            "--bt-stop-timeout=120",
+            "--bt-stop-timeout=150",
+            "--enable-dht=true",
+            f"--dht-file-path={dht_file}",
+            "--enable-peer-exchange=true",
+            "--bt-enable-lpd=true",
+            "--bt-max-peers=100",
+            f"--bt-tracker={_PUBLIC_BT_TRACKERS}",
             "--summary-interval=1",
             "--console-log-level=notice",
             info["magnet"],

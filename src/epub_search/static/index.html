@@ -147,7 +147,7 @@
   .hero-sub { font-size: 16px; color: var(--muted); margin: 0 auto 30px; max-width: 560px; }
 
   /* ─── Search bar ─── */
-  .search-row { display: flex; gap: 10px; align-items: stretch; }
+  .search-row { display: flex; gap: 10px; align-items: stretch; position: relative; z-index: 30; }
   .search-input-wrap { flex: 1; position: relative; display: flex; align-items: center; }
   .search-icon { position: absolute; left: 16px; font-size: 18px; color: var(--muted); pointer-events: none; }
   #query {
@@ -405,7 +405,7 @@
   .modal-card {
     background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
     max-width: 660px; width: 100%; max-height: 88vh; overflow-y: auto;
-    padding: 24px; box-shadow: var(--shadow-md); position: relative;
+    padding: 24px; box-shadow: var(--shadow-md); position: relative; z-index: 2;
   }
   .modal-close {
     position: absolute; top: 12px; right: 12px; width: 32px; height: 32px; border-radius: 50%;
@@ -892,6 +892,98 @@
   }
   #query { padding-right: 68px; }
   @media (max-width: 720px) { .shortcut-hint { display: none; } #query { padding-right: 16px; } }
+
+  /* ─── Extra animations & polish ─── */
+  /* Spotlight cursor glow on home stat cards */
+  .home-stat { position: relative; overflow: hidden; }
+  .home-stat::before {
+    content: ''; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), var(--accent-soft), transparent 65%);
+    opacity: 0; transition: opacity .25s ease;
+  }
+  .home-stat:hover::before { opacity: 1; }
+  .home-stat > * { position: relative; z-index: 1; }
+
+  /* Skeleton shimmer loader */
+  @keyframes skeletonShimmer {
+    0% { background-position: -200% 0; }
+    100% { background-position: 200% 0; }
+  }
+  .skeleton-card {
+    display: flex; align-items: stretch; gap: 18px; padding: 16px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .skeleton-block {
+    background: linear-gradient(90deg, var(--surface-2) 25%, var(--border) 50%, var(--surface-2) 75%);
+    background-size: 200% 100%;
+    animation: skeletonShimmer 1.3s ease-in-out infinite;
+    border-radius: 6px;
+  }
+  .skeleton-cover { width: 84px; height: 124px; flex-shrink: 0; }
+  .skeleton-body { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 9px; }
+  .skeleton-line { height: 12px; }
+  .skeleton-line.w-title { height: 17px; width: 62%; }
+  .skeleton-line.w-author { width: 38%; }
+  .skeleton-line.w-meta { width: 52%; }
+  .skeleton-line.w-full { width: 92%; }
+  .skeleton-line.w-short { width: 70%; }
+  .skeleton-actions { display: flex; flex-direction: column; justify-content: center; gap: 8px; width: 132px; flex-shrink: 0; }
+  .skeleton-btn { height: 34px; border-radius: 8px; }
+
+  /* Favorite star pop */
+  @keyframes favPop {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.28) rotate(-8deg); }
+    70% { transform: scale(.94) rotate(4deg); }
+    100% { transform: scale(1) rotate(0); }
+  }
+  .btn-fav.just-saved { animation: favPop .42s cubic-bezier(.22, 1, .36, 1); }
+
+  /* Cover flip on "Sorpréndeme de nuevo" */
+  @keyframes coverFlip {
+    0% { transform: perspective(600px) rotateY(-85deg) scale(.92); opacity: .25; }
+    100% { transform: perspective(600px) rotateY(0) scale(1); opacity: 1; }
+  }
+  .modal-cover.is-flipping { animation: coverFlip .42s cubic-bezier(.22, 1, .36, 1) both; }
+
+  /* Update button success pulse */
+  @keyframes updatePulse {
+    0% { box-shadow: 0 0 0 0 var(--green); }
+    65% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+  }
+  #btn-update-db.just-updated { border-color: var(--green); color: var(--green); animation: updatePulse .9s ease-out 2; }
+
+  /* Download completed flash */
+  @keyframes dlDoneFlash {
+    0% { background: var(--green-soft); }
+    100% { background: transparent; }
+  }
+  .dl-dock-item.just-done,
+  .data-table tr.just-done td { animation: dlDoneFlash 1.4s ease-out; }
+
+  /* Logo spin Easter egg */
+  @keyframes logoSpin {
+    0% { transform: rotate(0) scale(1); }
+    50% { transform: rotate(180deg) scale(1.18); }
+    100% { transform: rotate(360deg) scale(1); }
+  }
+  .brand-mark.is-spinning { animation: logoSpin .6s cubic-bezier(.22, 1, .36, 1); }
+
+  /* Typewriter cursor in hero title */
+  @keyframes cursorBlink {
+    0%, 49% { opacity: 1; }
+    50%, 100% { opacity: 0; }
+  }
+  .typed-cursor {
+    display: inline-block;
+    color: var(--accent);
+    font-weight: 400;
+    margin-left: 2px;
+    animation: cursorBlink 1s steps(1) infinite;
+  }
+  #hero-typed { color: var(--accent); }
 </style>
 </head>
 <body>
@@ -923,7 +1015,7 @@
     <section class="section-panel active" id="tab-buscar">
       <div class="search-shell is-home" id="search-shell">
         <div class="hero-only">
-          <h1 class="hero-title">Tu biblioteca de libros</h1>
+          <h1 class="hero-title">Tu biblioteca de <span id="hero-typed">libros</span><span class="typed-cursor" aria-hidden="true">|</span></h1>
           <p class="hero-sub">Busca al instante en tu catálogo local de EpubLibre y en LibGen, filtra por idioma o género y descarga a la carpeta que elijas.</p>
         </div>
 
@@ -1200,7 +1292,9 @@
           <option value="4.0">★ 4.0+</option>
           <option value="4.5">★ 4.5+</option>
         </select>
+        <button type="button" class="btn-secondary" id="btn-random-history" style="margin-left:auto;">Recientes (0)</button>
       </div>
+      <div id="random-history-panel" class="collection-list" style="display:none;max-height:200px;margin-bottom:14px;"></div>
       <div class="modal-synopsis" id="book-modal-synopsis"></div>
       <div class="modal-actions" id="book-modal-actions"></div>
     </div>
@@ -1363,6 +1457,9 @@
     favorites: [],
     favoriteKeys: new Set(),
     downloadedKeys: new Set(),
+    seenDoneJobIds: new Set(),
+    statsAnimated: false,
+    generosAnimated: false,
     generosList: [],
     downloadSettings: { default_download_dir: '', organize_by_author: false },
     currentCollectionBooks: [],
@@ -1735,6 +1832,12 @@
         const nowFav = state.favoriteKeys.has(key);
         btn.classList.toggle('active', nowFav);
         btn.textContent = nowFav ? '★ Guardado' : '☆ Guardar';
+        if (nowFav) {
+          btn.classList.remove('just-saved');
+          void btn.offsetWidth;
+          btn.classList.add('just-saved');
+          fireSparkles(btn);
+        }
       }
       if (state.tab === 'favoritos') renderFavoritesTab();
     } catch (e) {}
@@ -1978,10 +2081,97 @@
     $('img-modal-caption').textContent = caption || '';
     $('img-modal').classList.add('open');
   }
-  function fireConfetti(originEl) {
-    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  function prefersReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  }
+
+  function animateCount(elNode, target, duration) {
+    if (!elNode) return;
+    const end = Number(target) || 0;
+    if (prefersReducedMotion() || end <= 0) {
+      elNode.textContent = fmtNum(end);
+      return;
+    }
+    const start = performance.now();
+    const dur = duration || 620;
+    function tick(now) {
+      const t = Math.min(1, (now - start) / dur);
+      const eased = 1 - Math.pow(1 - t, 3);
+      elNode.textContent = fmtNum(Math.round(end * eased));
+      if (t < 1) requestAnimationFrame(tick);
+      else elNode.textContent = fmtNum(end);
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function renderSkeletonCards(container, count) {
+    if (!container) return;
+    container.innerHTML = '';
+    const n = count || 5;
+    for (let i = 0; i < n; i++) {
+      const card = el('div', 'skeleton-card');
+      card.appendChild(el('div', 'skeleton-block skeleton-cover'));
+      const body = el('div', 'skeleton-body');
+      body.appendChild(el('div', 'skeleton-block skeleton-line w-title'));
+      body.appendChild(el('div', 'skeleton-block skeleton-line w-author'));
+      body.appendChild(el('div', 'skeleton-block skeleton-line w-meta'));
+      body.appendChild(el('div', 'skeleton-block skeleton-line w-full'));
+      body.appendChild(el('div', 'skeleton-block skeleton-line w-short'));
+      card.appendChild(body);
+      const actions = el('div', 'skeleton-actions');
+      actions.appendChild(el('div', 'skeleton-block skeleton-btn'));
+      actions.appendChild(el('div', 'skeleton-block skeleton-btn'));
+      card.appendChild(actions);
+      container.appendChild(card);
+    }
+  }
+
+  function fireSparkles(originEl) {
+    if (prefersReducedMotion() || !originEl) return;
+    const r = originEl.getBoundingClientRect();
+    const ox = r.left + r.width / 2;
+    const oy = r.top + r.height / 2;
     const canvas = document.createElement('canvas');
-    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:400;';
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:410;';
+    document.body.appendChild(canvas);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.floor(window.innerWidth * dpr);
+    canvas.height = Math.floor(window.innerHeight * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+    const colors = ['#f59e0b', '#fbbf24', '#fde68a', '#f97316'];
+    const parts = Array.from({ length: 14 }, (_, i) => {
+      const a = (Math.PI * 2 * i) / 14 + (Math.random() - 0.5) * 0.25;
+      const sp = 2.2 + Math.random() * 2.6;
+      return { x: ox, y: oy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: 2 + Math.random() * 2.2, c: colors[i % colors.length], l: 0, m: 24 + Math.random() * 14 };
+    });
+    function step() {
+      ctx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      let alive = false;
+      for (const p of parts) {
+        p.l++;
+        if (p.l >= p.m) continue;
+        alive = true;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vx *= 0.92;
+        p.vy *= 0.92;
+        ctx.globalAlpha = Math.max(0, 1 - p.l / p.m);
+        ctx.fillStyle = p.c;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      if (alive) requestAnimationFrame(step);
+      else canvas.remove();
+    }
+    requestAnimationFrame(step);
+  }
+
+  function fireScreenConfetti() {
+    if (prefersReducedMotion()) return;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:420;';
     document.body.appendChild(canvas);
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const w = window.innerWidth;
@@ -1990,11 +2180,81 @@
     canvas.height = Math.floor(h * dpr);
     const ctx = canvas.getContext('2d');
     ctx.scale(dpr, dpr);
+    const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#3b82f6';
+    const colors = [accent, '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e'];
+    const pieces = Array.from({ length: 130 }, (_, i) => ({
+      x: Math.random() * w,
+      y: -15 - Math.random() * 140,
+      vx: (Math.random() - 0.5) * 3.5,
+      vy: 2.5 + Math.random() * 4.5,
+      w: 6 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      rot: Math.random() * Math.PI * 2,
+      vr: (Math.random() - 0.5) * 0.22,
+      color: colors[i % colors.length],
+      life: 0,
+      maxLife: 130 + Math.random() * 70,
+    }));
+    function step() {
+      ctx.clearRect(0, 0, w, h);
+      let alive = false;
+      for (const p of pieces) {
+        p.life++;
+        if (p.life >= p.maxLife || p.y > h + 20) continue;
+        alive = true;
+        p.x += p.vx;
+        p.y += p.vy;
+        p.rot += p.vr;
+        ctx.globalAlpha = Math.max(0, 1 - Math.pow(p.life / p.maxLife, 2));
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+      if (alive) requestAnimationFrame(step);
+      else canvas.remove();
+    }
+    requestAnimationFrame(step);
+  }
 
+  function scrambleTitle(elNode, finalTitle) {
+    if (!elNode || prefersReducedMotion()) return;
+    const pool = ['El Aleph', 'Dune', 'Cien años de soledad', 'Pedro Páramo', '1984', 'Rayuela', 'Fundación'];
+    let i = 0;
+    const maxSteps = 5;
+    const timer = setInterval(() => {
+      if (i >= maxSteps) {
+        clearInterval(timer);
+        elNode.textContent = finalTitle;
+        return;
+      }
+      elNode.textContent = pool[Math.floor(Math.random() * pool.length)];
+      i++;
+    }, 65);
+  }
+
+  function fireConfetti() {
+    if (prefersReducedMotion()) return;
+    const modal = $('book-modal');
+    if (!modal || !modal.classList.contains('open')) return;
+    const canvas = document.createElement('canvas');
+    canvas.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:1;';
+    modal.insertBefore(canvas, modal.firstChild);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(dpr, dpr);
+
+    const card = modal.querySelector('.modal-card');
     let ox = w / 2;
-    let oy = h * 0.45;
-    if (originEl && typeof originEl.getBoundingClientRect === 'function') {
-      const r = originEl.getBoundingClientRect();
+    let oy = h / 2;
+    if (card) {
+      const r = card.getBoundingClientRect();
       if (r.width || r.height) {
         ox = r.left + r.width / 2;
         oy = r.top + r.height / 2;
@@ -2004,23 +2264,23 @@
     const accent = getComputedStyle(document.body).getPropertyValue('--accent').trim() || '#3b82f6';
     const colors = [accent, '#f59e0b', '#10b981', '#ec4899', '#8b5cf6', '#06b6d4', '#f43f5e'];
     const pieces = [];
-    for (let i = 0; i < 65; i++) {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-      const speed = 4 + Math.random() * 7.5;
+    for (let i = 0; i < 85; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 7 + Math.random() * 11;
       pieces.push({
         x: ox,
         y: oy,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - Math.random() * 2,
-        w: 5 + Math.random() * 6,
-        h: 3 + Math.random() * 5,
+        vy: Math.sin(angle) * speed - 2.5,
+        w: 6 + Math.random() * 6,
+        h: 4 + Math.random() * 5,
         rot: Math.random() * Math.PI * 2,
         vr: (Math.random() - 0.5) * 0.28,
         color: colors[i % colors.length],
-        gravity: 0.22 + Math.random() * 0.08,
-        drag: 0.985,
+        gravity: 0.20 + Math.random() * 0.08,
+        drag: 0.978,
         life: 0,
-        maxLife: 75 + Math.random() * 40,
+        maxLife: 80 + Math.random() * 45,
       });
     }
 
@@ -2045,14 +2305,76 @@
         ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
         ctx.restore();
       }
-      if (alive) requestAnimationFrame(step);
+      if (alive && canvas.isConnected) requestAnimationFrame(step);
       else canvas.remove();
     }
     requestAnimationFrame(step);
   }
 
-  async function openRandomBook(originEl) {
-    fireConfetti(originEl && originEl.nodeType === 1 ? originEl : $('btn-surprise'));
+  const RANDOM_HISTORY_KEY = 'epub-search-random-history';
+  function getRandomHistory() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RANDOM_HISTORY_KEY) || '[]');
+      return Array.isArray(raw) ? raw : [];
+    } catch (e) { return []; }
+  }
+  function saveRandomHistory(book) {
+    if (!book || !book.source_id) return;
+    const key = (book.source || 'epublibre') + ':' + String(book.source_id);
+    const entry = {
+      source: book.source || 'epublibre',
+      source_id: String(book.source_id),
+      title: book.title || '',
+      author: book.author || '',
+      year: book.year || '',
+      language: book.language || '',
+      extension: book.extension || 'epub',
+      cover_url: book.cover_url || '',
+      rating: book.rating || '',
+      genres: book.genres || '',
+      pages: book.pages || '',
+      collection: book.collection || '',
+      volume: book.volume || '',
+      synopsis: book.synopsis || '',
+      magnet: book.magnet || '',
+    };
+    const next = [entry, ...getRandomHistory().filter(b => ((b.source || 'epublibre') + ':' + String(b.source_id)) !== key)].slice(0, 10);
+    try { localStorage.setItem(RANDOM_HISTORY_KEY, JSON.stringify(next)); } catch (e) {}
+    updateRandomHistoryBadge();
+  }
+  function updateRandomHistoryBadge() {
+    const btn = $('btn-random-history');
+    if (btn) btn.textContent = 'Recientes (' + getRandomHistory().length + ')';
+  }
+  function renderRandomHistoryPanel() {
+    const panel = $('random-history-panel');
+    if (!panel) return;
+    const list = getRandomHistory();
+    panel.innerHTML = '';
+    if (!list.length) {
+      panel.appendChild(el('div', 'book-list-empty', 'Aún no hay libros en el historial de Sorpréndeme.'));
+      return;
+    }
+    for (const b of list) {
+      const row = el('div', 'collection-row');
+      const info = el('div', 'collection-row-info');
+      const t = el('div', 'collection-row-title', b.title || '(sin título)');
+      t.addEventListener('click', () => {
+        panel.style.display = 'none';
+        openBookModal(b, { isRandom: true, flipCover: true });
+      });
+      info.appendChild(t);
+      const meta = el('div', 'collection-row-meta');
+      if (b.author) meta.appendChild(el('span', '', b.author));
+      if (b.year) meta.appendChild(el('span', 'mono-badge', String(b.year)));
+      if (b.rating) meta.appendChild(el('span', 'mono-badge', '★ ' + b.rating));
+      info.appendChild(meta);
+      row.appendChild(info);
+      panel.appendChild(row);
+    }
+  }
+
+  async function openRandomBook() {
     const btn = $('btn-surprise');
     if (btn) {
       btn.disabled = true;
@@ -2066,7 +2388,15 @@
       if (genero) params.set('genero', genero);
       if (Number(minRating) > 0) params.set('min_rating', minRating);
       const book = await getJSON('/api/random?' + params.toString());
-      if (book) openBookModal(book, { isRandom: true });
+      if (book) {
+        saveRandomHistory(book);
+        const wasOpen = $('book-modal').classList.contains('open');
+        const hp = $('random-history-panel');
+        if (hp) hp.style.display = 'none';
+        await openBookModal(book, { isRandom: true, flipCover: wasOpen });
+        if (wasOpen) scrambleTitle($('book-modal-title'), book.title || '(sin título)');
+        fireConfetti();
+      }
     } catch (e) {
       showUpdateModal('No se pudo obtener un libro aleatorio: ' + e.message, true, true);
     } finally {
@@ -2075,6 +2405,26 @@
         btn.textContent = 'Sorpréndeme';
       }
     }
+  }
+
+  function searchInLibgen(query) {
+    const q = String(query || '').trim();
+    if (!q) return;
+    closeModal('book-modal');
+    state.tab = 'buscar';
+    state.authorFilter = '';
+    $('query').value = q;
+    const srcSel = $('search-source');
+    if (srcSel) srcSel.value = 'libgen';
+    showTab('buscar');
+    doSearch();
+  }
+
+  function openZLibrarySearch(title) {
+    const q = String(title || '').trim();
+    if (!q) return;
+    const url = 'https://z-library.sk/s/' + encodeURIComponent(q);
+    window.open(url, '_blank', 'noopener,noreferrer');
   }
 
   async function openBookModal(book, opts) {
@@ -2089,6 +2439,11 @@
       const proxied = '/api/cover?url=' + encodeURIComponent(coverUrl);
       coverEl.src = proxied;
       coverEl.style.display = 'block';
+      if (opts && opts.flipCover && !prefersReducedMotion()) {
+        coverEl.classList.remove('is-flipping');
+        void coverEl.offsetWidth;
+        coverEl.classList.add('is-flipping');
+      }
       coverEl.onclick = () => openImageModal(proxied, book.title || '');
     } else {
       coverEl.style.display = 'none';
@@ -2127,7 +2482,12 @@
     if (detail.genres) meta.appendChild(el('span', 'mono-badge', detail.genres));
 
     const rFilters = $('book-modal-random-filters');
-    if (rFilters) rFilters.style.display = (opts && opts.isRandom) ? 'flex' : 'none';
+    if (rFilters) {
+      rFilters.style.display = (opts && opts.isRandom) ? 'flex' : 'none';
+      if (opts && opts.isRandom) updateRandomHistoryBadge();
+    }
+    const rPanel = $('random-history-panel');
+    if (rPanel) rPanel.style.display = 'none';
 
     $('book-modal-synopsis').textContent = (detail.synopsis && detail.synopsis.trim())
       ? detail.synopsis.trim()
@@ -2137,7 +2497,7 @@
     actions.innerHTML = '';
     if (opts && opts.isRandom) {
       const another = el('button', 'btn-secondary', 'Sorpréndeme de nuevo');
-      another.addEventListener('click', () => openRandomBook(another));
+      another.addEventListener('click', () => openRandomBook());
       actions.appendChild(another);
     }
     if (detail.collection && src === 'epublibre') {
@@ -2157,6 +2517,12 @@
       const btn = el('button', 'btn-primary', '⬇ Descargar');
       btn.addEventListener('click', () => startDownload(Object.assign({ source: src }, detail), btn));
       actions.appendChild(btn);
+    }
+    if (detail.title) {
+      const zBtn = el('button', 'btn-secondary', 'Abrir en Z-Library ↗');
+      zBtn.title = 'Abre la búsqueda en tu navegador predeterminado';
+      zBtn.addEventListener('click', () => openZLibrarySearch(detail.title));
+      actions.appendChild(zBtn);
     }
   }
 
@@ -2326,11 +2692,7 @@
     $('results-source-pills').innerHTML = '';
 
     const list = $('results-list');
-    list.innerHTML = '';
-    const loading = el('div', 'book-list-empty');
-    loading.appendChild(el('span', 'spinner'));
-    loading.appendChild(document.createTextNode('Buscando…'));
-    list.appendChild(loading);
+    renderSkeletonCards(list, 6);
 
     try {
       const params = new URLSearchParams({ lang, sources, limit: '25', sort, ext, access });
@@ -2399,7 +2761,17 @@
       const data = await getJSON('/api/generos');
       const list = data.generos || [];
       $('badge-generos').textContent = String(list.length);
-      $('stat-generos').textContent = fmtNum(list.length);
+      try {
+        const c = JSON.parse(localStorage.getItem('epub-search-cached-counts') || '{}');
+        c.generos = list.length;
+        localStorage.setItem('epub-search-cached-counts', JSON.stringify(c));
+      } catch (e) {}
+      if (!state.generosAnimated) {
+        state.generosAnimated = true;
+        animateCount($('stat-generos'), list.length, 680);
+      } else {
+        $('stat-generos').textContent = fmtNum(list.length);
+      }
       for (const id of ['novedades-genero', 'gen-select', 'search-content', 'random-genre']) {
         const sel = $(id);
         if (!sel) continue;
@@ -2436,7 +2808,17 @@
       const data = await getJSON('/api/stats');
       state.stats = data;
       const total = data.total || 0;
-      $('stat-total').textContent = fmtNum(total);
+      try {
+        const c = JSON.parse(localStorage.getItem('epub-search-cached-counts') || '{}');
+        c.total = total;
+        localStorage.setItem('epub-search-cached-counts', JSON.stringify(c));
+      } catch (e) {}
+      if (!state.statsAnimated) {
+        state.statsAnimated = true;
+        animateCount($('stat-total'), total, 680);
+      } else {
+        $('stat-total').textContent = fmtNum(total);
+      }
       const label = formatLastUpdated(data.last_updated);
       const btn = $('btn-update-db');
       if (btn && !btn.disabled) {
@@ -2557,7 +2939,7 @@
     const perPage = $('novedades-per-page').value;
     const list = $('novedades-list');
     const pag = $('novedades-pagination');
-    list.innerHTML = '<div class="book-list-empty"><span class="spinner"></span>Cargando novedades…</div>';
+    renderSkeletonCards(list, 5);
     pag.innerHTML = '';
     try {
       const params = new URLSearchParams({ pagina: page, por_pagina: perPage });
@@ -2584,7 +2966,7 @@
     const orden = (ordenar === 'rating' || ordenar === 'year') ? 'desc' : 'asc';
     const list = $('generos-list');
     const pag = $('generos-pagination');
-    list.innerHTML = '<div class="book-list-empty"><span class="spinner"></span>Cargando libros…</div>';
+    renderSkeletonCards(list, 5);
     pag.innerHTML = '';
     try {
       const params = new URLSearchParams({ pagina: page, por_pagina: 50, ordenar, orden });
@@ -2654,7 +3036,12 @@
         if (j.status === 'done' && j.source_id) {
           state.downloadedKeys.add((j.source || 'epublibre') + ':' + String(j.source_id));
         }
+        if (j.status === 'done' && j.id && !state.seenDoneJobIds.has(j.id)) {
+          if (state.jobsInitialized) j._justDone = true;
+          state.seenDoneJobIds.add(j.id);
+        }
       }
+      state.jobsInitialized = true;
       renderDownloads();
     } catch (e) {}
   }
@@ -2683,6 +3070,7 @@
     }
     for (const job of jobs) {
       const tr = document.createElement('tr');
+      if (job._justDone) tr.classList.add('just-done');
       const tdBook = document.createElement('td');
       tdBook.appendChild(el('div', 'book-title-main', job.title || '(sin título)'));
       if (job.author) tdBook.appendChild(el('div', 'book-sub', job.author));
@@ -2719,6 +3107,19 @@
         tdDetail.appendChild(row);
       } else if (job.status === 'error') {
         tdDetail.appendChild(el('div', 'error-detail', job.error || 'Error desconocido'));
+        if (job.source === 'epublibre' && job.title) {
+          const altRow = document.createElement('div');
+          altRow.style.cssText = 'display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;';
+          const lgBtn = el('button', 'btn-secondary', 'Buscar en LibGen');
+          lgBtn.style.cssText = 'padding:3px 9px;font-size:11px;';
+          lgBtn.addEventListener('click', () => searchInLibgen(job.title));
+          altRow.appendChild(lgBtn);
+          const zlBtn = el('button', 'btn-secondary', 'Z-Library ↗');
+          zlBtn.style.cssText = 'padding:3px 9px;font-size:11px;';
+          zlBtn.addEventListener('click', () => openZLibrarySearch(job.title));
+          altRow.appendChild(zlBtn);
+          tdDetail.appendChild(altRow);
+        }
       } else if (job.status === 'cancelled') {
         tdDetail.appendChild(el('div', 'mono-detail', 'Descarga cancelada'));
       } else {
@@ -2831,7 +3232,7 @@
 
     list.innerHTML = '';
     for (const job of visibleJobs) {
-      const item = el('div', 'dl-dock-item');
+      const item = el('div', 'dl-dock-item' + (job._justDone ? ' just-done' : ''));
       const row = el('div', 'dl-dock-row');
       const name = el('div', 'dl-dock-name', job.title || '(sin título)');
       name.title = (job.title || '') + (job.author ? ' — ' + job.author : '');
@@ -2973,6 +3374,11 @@
             clearInterval(poll);
             btn.disabled = false;
             btn.textContent = st.error ? '↻ Error' : '↻ Actualizar';
+            if (!st.error) {
+              btn.classList.remove('just-updated');
+              void btn.offsetWidth;
+              btn.classList.add('just-updated');
+            }
             if (!st.message) showUpdateModal('Actualización finalizada.', true, Boolean(st.error));
             refreshStats();
             state.generosLoaded = false;
@@ -3172,11 +3578,61 @@
     document.querySelectorAll('.nav-item').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
     const surpriseBtn = $('btn-surprise');
     if (surpriseBtn) surpriseBtn.addEventListener('click', openRandomBook);
+    const rHistBtn = $('btn-random-history');
+    if (rHistBtn) rHistBtn.addEventListener('click', () => {
+      const panel = $('random-history-panel');
+      if (!panel) return;
+      const show = panel.style.display === 'none' || !panel.style.display;
+      if (show) renderRandomHistoryPanel();
+      panel.style.display = show ? 'flex' : 'none';
+    });
     document.querySelectorAll('.chip-btn[data-q]').forEach(b => b.addEventListener('click', () => {
       $('query').value = b.dataset.q;
       doSearch();
     }));
-    document.querySelectorAll('.home-stat').forEach(b => b.addEventListener('click', () => showTab(b.dataset.go)));
+    document.querySelectorAll('.home-stat').forEach(b => {
+      b.addEventListener('click', () => showTab(b.dataset.go));
+      b.addEventListener('mousemove', e => {
+        const r = b.getBoundingClientRect();
+        b.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+        b.style.setProperty('--my', (e.clientY - r.top) + 'px');
+      });
+    });
+
+    // Easter egg: triple click on logo spins + full-screen confetti
+    let logoClicks = 0;
+    let logoTimer = null;
+    const brandMark = document.querySelector('.brand-mark');
+    if (brandMark) {
+      brandMark.addEventListener('click', () => {
+        logoClicks++;
+        clearTimeout(logoTimer);
+        logoTimer = setTimeout(() => { logoClicks = 0; }, 650);
+        if (logoClicks >= 3) {
+          logoClicks = 0;
+          brandMark.classList.remove('is-spinning');
+          void brandMark.offsetWidth;
+          brandMark.classList.add('is-spinning');
+          fireScreenConfetti();
+        }
+      });
+    }
+
+    // Easter egg: Konami Code -> full-screen confetti shower
+    const konami = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+    let konamiIdx = 0;
+    document.addEventListener('keydown', e => {
+      const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === konami[konamiIdx]) {
+        konamiIdx++;
+        if (konamiIdx === konami.length) {
+          konamiIdx = 0;
+          fireScreenConfetti();
+        }
+      } else {
+        konamiIdx = k === konami[0] ? 1 : 0;
+      }
+    });
 
     for (const id of ['lang', 'search-sort', 'search-ext', 'search-content', 'search-access', 'search-source']) {
       $(id).addEventListener('change', () => {
@@ -3275,9 +3731,66 @@
     }
   }
 
+  function initHeroTypewriter() {
+    const target = $('hero-typed');
+    if (!target || prefersReducedMotion()) return;
+    const words = [
+      'libros', 'historias', 'novelas', 'mundos', 'clásicos', 'sagas',
+      'lecturas', 'aventuras', 'ensayos', 'misterios', 'relatos', 'sueños',
+    ];
+    let current = 'libros';
+    let idx = current.length;
+    let deleting = true;
+
+    function pickNextWord() {
+      const candidates = words.filter(w => w !== current);
+      return candidates[Math.floor(Math.random() * candidates.length)];
+    }
+
+    function tick() {
+      if (!$('search-shell').classList.contains('is-home')) {
+        setTimeout(tick, 1200);
+        return;
+      }
+      if (deleting) {
+        idx--;
+        target.textContent = current.slice(0, idx);
+        if (idx <= 0) {
+          deleting = false;
+          current = pickNextWord();
+          setTimeout(tick, 280);
+          return;
+        }
+        setTimeout(tick, 55);
+      } else {
+        idx++;
+        target.textContent = current.slice(0, idx);
+        if (idx >= current.length) {
+          deleting = true;
+          setTimeout(tick, 2600);
+          return;
+        }
+        setTimeout(tick, 85 + Math.random() * 35);
+      }
+    }
+    setTimeout(tick, 2400);
+  }
+
   function init() {
     initTheme();
+    initHeroTypewriter();
     bindEvents();
+    try {
+      const c = JSON.parse(localStorage.getItem('epub-search-cached-counts') || '{}');
+      if (c.total > 0) {
+        state.statsAnimated = true;
+        animateCount($('stat-total'), c.total, 680);
+      }
+      if (c.generos > 0) {
+        state.generosAnimated = true;
+        animateCount($('stat-generos'), c.generos, 680);
+      }
+    } catch (e) {}
     refreshStats();
     loadGenerosOptions();
     loadFavorites();

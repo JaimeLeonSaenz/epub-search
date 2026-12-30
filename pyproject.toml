@@ -1,6 +1,6 @@
 [project]
 name = "epub-search"
-version = "0.6.1"
+version = "0.6.2"
 description = "Buscador CLI personal de EPUB en español (EpubLibre + Z-Library)"
 requires-python = ">=3.11"
 dependencies = [
